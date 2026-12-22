@@ -1,0 +1,113 @@
+"""Rolling bearings: life, static safety, stiffness, the shaft that turns in them, and the DN limit.
+
+Everything here is closed form and everything is SI unless the name says otherwise. A bearing is
+described by the numbers a catalogue gives: the basic dynamic load rating ``C``, the basic static
+rating ``C0``, the bore, and the ball or roller count and size. Nothing here was measured.
+"""
+import math
+
+#: steel's elastic constants, which decide the Hertz contact. A bearing steel is 210 GPa and 0.3.
+E_STEEL_PA = 210.0e9
+NU_STEEL = 0.3
+
+#: the Stribeck integral for a radial ball bearing at zero clearance: the load on the most heavily
+#: loaded ball is ``Fr / (Z J_r(0))`` with ``J_r(0) = 0.2288``. For a roller bearing the load is
+#: shared more evenly, ``J_r(0) = 0.2453``, because a line contact's stiffness is linear in load.
+STRIBECK_BALL = 0.2288
+STRIBECK_ROLLER = 0.2453
+
+
+def hertz_delta_m(force_n: float, radius_m: float, e_pa: float = E_STEEL_PA,
+                  nu: float = NU_STEEL) -> float:
+    """The approach of two steel bodies at a point contact, metres.
+
+    For a sphere of radius ``R`` on a plane the Hertz solution is
+
+        delta = (9 F^2 / (16 R E*^2))^(1/3),      E* = E / (1 - nu^2)
+
+    so the contact is stiffer than a spring: ``F`` goes as ``delta^(3/2)``. That exponent is the
+    whole reason a bearing's stiffness depends on how hard it is loaded, and why a preloaded pair is
+    stiffer than a slack one at the same external load.
+    """
+    if force_n <= 0.0 or radius_m <= 0.0:
+        raise ValueError("a contact needs a positive load and radius")
+    e_star = e_pa / (1.0 - nu * nu)
+    return (9.0 * force_n ** 2 / (16.0 * radius_m * e_star ** 2)) ** (1.0 / 3.0)
+
+
+def ball_bearing_stiffness_n_per_m(radial_load_n: float, ball_diameter_m: float, count: int,
+                                   e_pa: float = E_STEEL_PA, nu: float = NU_STEEL) -> float:
+    """Radial stiffness of a ball bearing at zero clearance and a given radial load, N/m.
+
+    The most heavily loaded ball carries ``Fr / (Z J_r(0))``; that ball's contact approaches by the
+    Hertz relation, and the ring moves with it. Since ``F`` goes as ``delta^(3/2)``,
+
+        k = dFr/ddelta = 1.5 Fr / delta
+
+    which is the whole of the load dependence: doubling the load raises the stiffness by 2^(1/3),
+    not by two. A preloaded pair is stiffer because the preload is a load the contacts already
+    carry, and this is the number that says how much.
+    """
+    if count <= 0:
+        raise ValueError("a bearing has at least one ball")
+    q_max = radial_load_n / (count * STRIBECK_BALL)
+    delta = hertz_delta_m(q_max, 0.5 * ball_diameter_m, e_pa, nu)
+    return 1.5 * radial_load_n / delta
+
+
+def equivalent_load_n(fr_n: float, fa_n: float, x: float = 1.0, y: float = 0.0) -> float:
+    """``P = X Fr + Y Fa``: the radial load that does the same damage as the pair.
+
+    The factors are the catalogue's, and they are the part of this that is not derived: ``X`` and
+    ``Y`` depend on the bearing's contact angle and on the ratio ``Fa/Fr`` against its own ``e``.
+    This function is the arithmetic, and the tables pass the factors in.
+    """
+    if fr_n < 0.0 or fa_n < 0.0:
+        raise ValueError("loads are not negative")
+    return x * fr_n + y * fa_n
+
+
+def life_mrev(c_n: float, p_n: float, exponent: float = 3.0) -> float:
+    """Basic rating life in millions of revolutions: ``(C/P)^p``.
+
+    ``p = 3`` for a ball bearing and ``10/3`` for a roller. The difference is the contact: a point
+    contact's load-life exponent is 3 and a line contact's is 10/3, so a roller bearing's life falls
+    faster with overload than a ball bearing's, which is the one thing about the two that is worth
+    remembering.
+    """
+    if p_n <= 0.0:
+        raise ValueError("a bearing with no load has no life to state")
+    return (c_n / p_n) ** exponent
+
+
+def life_hours(l10_mrev: float, speed_rpm: float) -> float:
+    """The same life at a speed: ``1e6 L10 / (60 n)`` hours."""
+    if speed_rpm <= 0.0:
+        raise ValueError("a speed is positive")
+    return 1.0e6 * l10_mrev / (60.0 * speed_rpm)
+
+
+def static_safety(c0_n: float, p0_n: float) -> float:
+    """``C0 / P0``: what the bearing does about a load that is not turning."""
+    if p0_n <= 0.0:
+        raise ValueError("a static load is positive")
+    return c0_n / p0_n
+
+
+def dn_limit(bore_mm: float, speed_rpm: float) -> float:
+    """The DN value, mm times rpm, which is what a lubrication is chosen against."""
+    return bore_mm * speed_rpm
+
+
+def shaft_critical_speed_rpm(stiffness_n_per_m: float, mass_kg: float) -> float:
+    """The first critical speed of a mass on that stiffness, rpm: ``sqrt(k/m) / 2 pi * 60``."""
+    if mass_kg <= 0.0:
+        raise ValueError("a mass is positive")
+    return 60.0 * math.sqrt(stiffness_n_per_m / mass_kg) / (2.0 * math.pi)
+
+
+def series_stiffness_n_per_m(*stiffnesses: float) -> float:
+    """Two springs in series, which is what a shaft between two bearings is."""
+    if any(k <= 0.0 for k in stiffnesses):
+        raise ValueError("a stiffness is positive")
+    return 1.0 / sum(1.0 / k for k in stiffnesses)

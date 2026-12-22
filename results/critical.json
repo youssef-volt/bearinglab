@@ -1,0 +1,42 @@
+[
+  {
+    "shaft_n_per_m": 1000000.0,
+    "bearing_n_per_m": 139066185.31551582,
+    "series_n_per_m": 992860.5180633187,
+    "critical_rpm": 6728.2249737106795,
+    "rigid_rpm": 6752.372371178297,
+    "bearing_share": 0.007139481936681439
+  },
+  {
+    "shaft_n_per_m": 5000000.0,
+    "bearing_n_per_m": 139066185.31551582,
+    "series_n_per_m": 4826468.647411965,
+    "critical_rpm": 14834.439061716692,
+    "rigid_rpm": 15098.763631346112,
+    "bearing_share": 0.03470627051760705
+  },
+  {
+    "shaft_n_per_m": 20000000.0,
+    "bearing_n_per_m": 139066185.31551582,
+    "series_n_per_m": 17485323.488417227,
+    "critical_rpm": 28235.352884230466,
+    "rigid_rpm": 30197.527262692223,
+    "bearing_share": 0.1257338255791386
+  },
+  {
+    "shaft_n_per_m": 80000000.0,
+    "bearing_n_per_m": 139066185.31551582,
+    "series_n_per_m": 50785084.92407337,
+    "critical_rpm": 48119.87335963895,
+    "rigid_rpm": 60395.05452538445,
+    "bearing_share": 0.3651864384490829
+  },
+  {
+    "shaft_n_per_m": 320000000.0,
+    "bearing_n_per_m": 139066185.31551582,
+    "series_n_per_m": 96938482.34624259,
+    "critical_rpm": 66482.063726361,
+    "rigid_rpm": 120790.1090507689,
+    "bearing_share": 0.6970672426679919
+  }
+]

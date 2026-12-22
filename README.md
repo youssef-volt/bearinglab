@@ -1,0 +1,184 @@
+# bearinglab
+
+A rolling bearing is chosen by four numbers and a shaft. The life the catalogue rating buys at the
+load it actually carries, the static safety beside it for a load that is not turning, the stiffness
+that decides what the shaft does, and the DN value that decides whether the lubrication is asked to
+do something it cannot. Every one of them is closed form, and this repository writes them down,
+computes them, and checks them against each other.
+
+Nothing here was measured and no bearing was run. The ratings are SKF's published values for three
+deep groove ball bearings, and the arithmetic is the standard one: `L10 = (C/P)^p` in millions of
+revolutions with `p = 3` for a ball and `10/3` for a roller, `P = X Fr + Y Fa`, the Hertz contact
+underneath the stiffness, and `sqrt(k/m)` for the shaft.
+
+## Life against load, and the two exponents
+
+The basic rating life is `L10 = (C/P)^p` in millions of revolutions, and the two exponents are the
+whole of the difference between a ball bearing and a roller one. It is a definition at `P = C`: one
+million revolutions, and every other row is that definition rearranged.
+
+```bash
+python3 -c "import bench; print(bench.load_markdown(bench.load_table()))"
+```
+```
+<!-- load:start -->
+| load | load (N) | ball bearing, (C/P)^3 | roller bearing, (C/P)^(10/3) | roller over ball |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.5000 C | 7400 | 8 Mrev | 10.1 Mrev | 1.260 |
+| 0.2500 C | 3700 | 64 Mrev | 102 Mrev | 1.587 |
+| 0.1250 C | 1850 | 512 Mrev | 1.02e+03 Mrev | 2.000 |
+| 0.0625 C | 925 | 4.1e+03 Mrev | 1.03e+04 Mrev | 2.520 |
+| 0.0312 C | 462 | 3.28e+04 Mrev | 1.04e+05 Mrev | 3.175 |
+
+The two exponents are the whole of the difference between a ball and a roller bearing and
+they are not a small one: at a quarter of the rating the roller's life is 159% of the
+ball's, at a sixteenth it is 252%, and at a thirty-second 317%. Overload a roller bearing
+and it goes away faster than a ball bearing does, which is the trade for its higher rating
+at the same size.
+<!-- load:end -->
+```
+
+## The same life in hours
+
+Hours are revolutions divided by speed, which is arithmetic, and the 6205's ratings are the input.
+
+```bash
+python3 -c "import bench; print(bench.hours_markdown(bench.hours_table()))"
+```
+```
+<!-- hours:start -->
+| radial load | C0 / P | life at 500 rpm | life at 1500 rpm | life at 3000 rpm |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 N | 78.0 | 1.08e+08 h | 3.6e+07 h | 1.8e+07 h |
+| 250 N | 31.2 | 6.92e+06 h | 2.31e+06 h | 1.15e+06 h |
+| 500 N | 15.6 | 8.64e+05 h | 2.88e+05 h | 1.44e+05 h |
+| 1000 N | 7.8 | 1.08e+05 h | 3.6e+04 h | 1.8e+04 h |
+| 2000 N | 3.9 | 1.35e+04 h | 4.5e+03 h | 2.25e+03 h |
+
+Hours are revolutions divided by speed, so the speed column is a factor of six from end to
+end while the load column is a factor of 20: the 6205 at 100 N is 3.6e+07 hours at 1500 rpm
+and at 2000 N it is 4.5e+03. The load is what a design has to get right; the speed is
+arithmetic. The static safety column is the other half of the same sentence - the load at
+which the balls brinell the race rather than fatigue it - and it reaches 1.0 at 7800 N,
+which is C0 and 0.53 times the dynamic rating.
+<!-- hours:end -->
+```
+
+## Stiffness, which is a property of the duty
+
+A ball bearing's stiffness is not a catalogue constant. The Hertz contact makes the load go as
+`delta^(3/2)`, so the stiffness goes as the cube root of the load, and a bearing is softest exactly
+where a machine is quietest.
+
+```bash
+python3 -c "import bench; print(bench.stiffness_markdown(bench.stiffness_table()))"
+```
+```
+<!-- stiffness:start -->
+| radial load | 6203, MN/m | 6205, MN/m | 6208, MN/m |
+| ---: | ---: | ---: | ---: |
+| 100 N | 69.8 | 81.3 | 95.1 |
+| 250 N | 94.7 | 110.4 | 129.1 |
+| 500 N | 119.3 | 139.1 | 162.6 |
+| 1000 N | 150.4 | 175.2 | 204.9 |
+| 2000 N | 189.4 | 220.8 | 258.2 |
+
+20 times the load - 100 N to 2000 N - buys 2.71 times the stiffness on every one of the
+three, and 20^(1/3) is 2.71: the Hertz exponent showing itself. So a bearing's stiffness is
+a property of the duty and not of the part, and the catalogue number a supplier quotes is a
+stiffness at some load. The bigger bearing is stiffer at every load - 1.36 times at 2000 N -
+but not by the ratio of their ratings (3.27), because the ball count and the ball size enter
+as well as the rating.
+<!-- stiffness:end -->
+```
+
+## What the bearing does to the shaft's critical speed
+
+A shaft between two bearings is two springs in series. The critical speed is `sqrt(k/m)/2 pi` on the
+series combination, and because the bearing's half of it depends on the load, so does the answer.
+
+```bash
+python3 -c "import bench; print(bench.critical_markdown(bench.critical_table()))"
+```
+```
+<!-- critical:start -->
+| shaft stiffness | bearing at 500 N | in series | critical speed | rigid bearings | the bearing's share of the deflection |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 MN/m | 139 MN/m | 0.99 MN/m | 6728 rpm | 6752 rpm | 0.7% |
+| 5 MN/m | 139 MN/m | 4.83 MN/m | 14834 rpm | 15099 rpm | 3.5% |
+| 20 MN/m | 139 MN/m | 17.49 MN/m | 28235 rpm | 30198 rpm | 12.6% |
+| 80 MN/m | 139 MN/m | 50.79 MN/m | 48120 rpm | 60395 rpm | 36.5% |
+| 320 MN/m | 139 MN/m | 96.94 MN/m | 66482 rpm | 120790 rpm | 69.7% |
+
+The 6205 at 500 N is 139 MN/m, and whether that is stiff or soft is the shaft's answer. On a
+1 MN/m shaft the bearing carries 1% of the deflection: the critical speed is 6728 rpm
+against 6752 with rigid bearings, a tenth of a percent. On a 320 MN/m shaft it carries 70%
+and the same shaft takes 120790 rpm on rigid bearings but 66482 on these, a factor of 1.8.
+So the bearing is not a rotor-dynamic term on an ordinary shaft - it is one on a short stiff
+shaft, where the span is short enough that the shaft is stiffer than the bearing it turns
+in, and that is the case a design has to notice.
+<!-- critical:end -->
+```
+
+## The DN limit, which is what a limiting speed really is
+
+A catalogue's limiting speed is not a property of the steel. It is the speed at which the lubrication
+the bearing is meant for stops doing its job, and it scales with the bore - so the number that carries
+into a design is `bore x rpm`, and the speed is that divided by whatever bore you have.
+
+```bash
+python3 -c "import bench; print(bench.dn_markdown(bench.dn_table()))"
+```
+```
+<!-- dn:start -->
+| bearing | bore | limiting speed | DN at that speed |
+| --- | ---: | ---: | ---: |
+| 6203 | 17 mm | 24000 rpm | 408000 mm rpm |
+| 6205 | 25 mm | 18000 rpm | 450000 mm rpm |
+| 6208 | 40 mm | 13000 rpm | 520000 mm rpm |
+
+The three limiting speeds differ by a factor of 1.8 and the three DN values by 1.27, so the
+catalogue's limiting speed is a DN limit with the bore divided out: 408 thousand for the
+6203 and 520 thousand for the 6208. That is why the number to carry into a design is the DN
+and not the rpm - a bigger bearing is not faster, it is slower by exactly the ratio of its
+bore, and the lubrication decides the constant.
+<!-- dn:end -->
+```
+
+## Limits
+
+- **A model, not a machine.** No bearing was run and nothing was measured. The ratings are SKF's
+  published `C` and `C0` for three sizes, and the ball counts and ball diameters are SKF's published
+  geometry for those sizes.
+- **The X and Y factors are the catalogue's, not derived.** `equivalent_load_n` is the arithmetic
+  `P = X Fr + Y Fa`; which `X` and `Y` apply depends on the contact angle and on `Fa/Fr` against the
+  bearing's own `e`, and the tables here are radial only, so `X = 1` and `Y = 0` throughout.
+- **Zero clearance, and one ball's worth of contact.** The stiffness uses the Stribeck load sharing
+  `Q_max = Fr / (Z J_r(0))` at zero clearance and takes the ring's deflection as that ball's contact
+  approach. A preloaded pair, a clearance, or a combined load all move it, and none of them is here.
+- **The critical speed is a lumped mass on a spring.** One mass, two springs, no shaft mass
+  distribution and no gyroscopics, so it is a first estimate and not a rotor-dynamic analysis.
+- **No lubrication, no temperature, no mounting.** The DN limit is quoted as `bore x rpm` against the
+  classes of lubrication it is usually compared with; the film thickness, the viscosity at
+  temperature, and the fits are not modelled.
+
+## Reproduce it
+
+```sh
+python3 bench.py                    # every table, the results files and the page
+python3 bench.py --only stiffness   # one section: its rows, its results file, its README block
+python3 bench.py --only page        # the page, from the committed results
+python3 tests/test_bearinglab.py    # the checks
+```
+
+A section writes its own block between the markers in this file, so a number here that the code can
+no longer produce fails the tests rather than sitting there.
+
+## Layout
+
+```
+bearinglab/bearing.py   the closed forms: Hertz, stiffness, life, static safety, DN, the shaft
+bench.py                every table in this file, and the page
+tests/test_bearinglab.py the checks, no pytest needed
+docs/index.html         the page bench.py writes
+```

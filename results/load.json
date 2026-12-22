@@ -1,0 +1,32 @@
+[
+  {
+    "load_frac": 0.5,
+    "load_n": 7400.0,
+    "ball_mrev": 8.0,
+    "roller_mrev": 10.079368399158986
+  },
+  {
+    "load_frac": 0.25,
+    "load_n": 3700.0,
+    "ball_mrev": 64.0,
+    "roller_mrev": 101.59366732596479
+  },
+  {
+    "load_frac": 0.125,
+    "load_n": 1850.0,
+    "ball_mrev": 512.0,
+    "roller_mrev": 1024.0000000000002
+  },
+  {
+    "load_frac": 0.0625,
+    "load_n": 925.0,
+    "ball_mrev": 4096.0,
+    "roller_mrev": 10321.273240738805
+  },
+  {
+    "load_frac": 0.03125,
+    "load_n": 462.5,
+    "ball_mrev": 32768.0,
+    "roller_mrev": 104031.91534178797
+  }
+]
