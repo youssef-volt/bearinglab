@@ -117,6 +117,11 @@ and the same shaft takes 120790 rpm on rigid bearings but 66482 on these, a fact
 So the bearing is not a rotor-dynamic term on an ordinary shaft - it is one on a short stiff
 shaft, where the span is short enough that the shaft is stiffer than the bearing it turns
 in, and that is the case a design has to notice.
+
+None of the speeds above the bearing's own limiting speed is reachable: the 6205 is rated to
+18000 rpm, so on the stiff shafts where the bearing matters the lubrication binds long
+before the whirl does, and the critical speed in those rows is a number about a shaft nobody
+can spin that fast.
 <!-- critical:end -->
 ```
 

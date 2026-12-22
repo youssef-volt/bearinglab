@@ -195,6 +195,12 @@ def critical_markdown(rows, name="6205", load_n=500.0):
             100.0 * first["bearing_share"], first["critical_rpm"], first["rigid_rpm"],
             last["shaft_n_per_m"] / 1e6, 100.0 * last["bearing_share"], last["rigid_rpm"],
             last["critical_rpm"], last["rigid_rpm"] / last["critical_rpm"]), width=92))
+    out.append("")
+    out.append(textwrap.fill(
+        "None of the speeds above the bearing's own limiting speed is reachable: the %s is rated to "
+        "%.0f rpm, so on the stiff shafts where the bearing matters the lubrication binds long before "
+        "the whirl does, and the critical speed in those rows is a number about a shaft nobody can "
+        "spin that fast." % (name, BEARINGS[name]["limiting_rpm"]), width=92))
     return "\n".join(out)
 
 
