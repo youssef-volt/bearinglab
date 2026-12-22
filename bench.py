@@ -62,7 +62,7 @@ def load_markdown(rows, c_n=14800.0):
            " roller over ball |",
            "| ---: | ---: | ---: | ---: | ---: |"]
     for r in rows:
-        out.append("| %.4f C | %.0f | %.3g Mrev | %.3g Mrev | %.3f |" % (
+        out.append("| %.3g C | %.0f | %.3g Mrev | %.3g Mrev | %.3f |" % (
             r["load_frac"], r["load_n"], r["ball_mrev"], r["roller_mrev"],
             r["roller_mrev"] / r["ball_mrev"]))
     out.append("")

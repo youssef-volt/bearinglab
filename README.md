@@ -24,9 +24,9 @@ python3 -c "import bench; print(bench.load_markdown(bench.load_table()))"
 <!-- load:start -->
 | load | load (N) | ball bearing, (C/P)^3 | roller bearing, (C/P)^(10/3) | roller over ball |
 | ---: | ---: | ---: | ---: | ---: |
-| 0.5000 C | 7400 | 8 Mrev | 10.1 Mrev | 1.260 |
-| 0.2500 C | 3700 | 64 Mrev | 102 Mrev | 1.587 |
-| 0.1250 C | 1850 | 512 Mrev | 1.02e+03 Mrev | 2.000 |
+| 0.5 C | 7400 | 8 Mrev | 10.1 Mrev | 1.260 |
+| 0.25 C | 3700 | 64 Mrev | 102 Mrev | 1.587 |
+| 0.125 C | 1850 | 512 Mrev | 1.02e+03 Mrev | 2.000 |
 | 0.0625 C | 925 | 4.1e+03 Mrev | 1.03e+04 Mrev | 2.520 |
 | 0.0312 C | 462 | 3.28e+04 Mrev | 1.04e+05 Mrev | 3.175 |
 
