@@ -133,6 +133,58 @@ alone, which is what makes the rest of the column worth reading. A preload is no
 not the same calculation - past the point where the arc closes, the external load is carried by the
 difference between the balls' deflections, which is the preload with the load superimposed on it.
 
+## A preloaded pair, which is the difference between two bearings
+
+The clearance section says a preload is not the next row of that table, and it is not: past the point
+where the arc closes, the load is carried by the difference between the two bearings' deflections. That
+difference is the whole model. Two bearings set against each other at a preload `F0` each approach their
+rings by `d0`; an external axial load moves the pair by `u`, taking one bearing to `d0 + u` and the other
+to `d0 - u`, and since a Hertz contact goes as `approach^(3/2)` the external load is the difference of the
+two forces. Nothing new is needed: `d0` comes from the same stiffness the table above uses, because
+`k0 = 1.5 F0 / d0`.
+
+```bash
+python3 -c "import bench; print(bench.preload_markdown(bench.preload_table()))"
+```
+```
+<!-- preload:start -->
+| preload | of C0 | external load | of the preload | what the other bearing carries | the pair's stiffness | one bearing at that load | against it | the pair |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 78 N | 1% | 0 N | 0.00 | 78 N | 149.72 MN/m | 0.00 MN/m | - | both carry it |
+| 78 N | 1% | 78 N | 1.00 | 42 N | 147.55 MN/m | 74.86 MN/m | 1.97x | both carry it |
+| 78 N | 1% | 156 N | 2.00 | 14 N | 139.33 MN/m | 94.32 MN/m | 1.48x | both carry it |
+| 78 N | 1% | 221 N | 2.83 | 0 N | 105.87 MN/m | 105.87 MN/m | 1.00x | at lift-off |
+| 78 N | 1% | 312 N | 4.00 | 0 N | 118.84 MN/m | 118.84 MN/m | 1.00x | one slack, the other alone |
+| 156 N | 2% | 0 N | 0.00 | 156 N | 188.64 MN/m | 0.00 MN/m | - | both carry it |
+| 156 N | 2% | 156 N | 1.00 | 85 N | 185.90 MN/m | 94.32 MN/m | 1.97x | both carry it |
+| 156 N | 2% | 312 N | 2.00 | 28 N | 175.55 MN/m | 118.84 MN/m | 1.48x | both carry it |
+| 156 N | 2% | 441 N | 2.83 | 0 N | 133.39 MN/m | 133.39 MN/m | 1.00x | at lift-off |
+| 156 N | 2% | 624 N | 4.00 | 0 N | 149.72 MN/m | 149.72 MN/m | 1.00x | one slack, the other alone |
+| 390 N | 5% | 0 N | 0.00 | 390 N | 256.03 MN/m | 0.00 MN/m | - | both carry it |
+| 390 N | 5% | 390 N | 1.00 | 212 N | 252.30 MN/m | 128.01 MN/m | 1.97x | both carry it |
+| 390 N | 5% | 780 N | 2.00 | 70 N | 238.26 MN/m | 161.29 MN/m | 1.48x | both carry it |
+| 390 N | 5% | 1103 N | 2.83 | 0 N | 181.04 MN/m | 181.04 MN/m | 1.00x | at lift-off |
+| 390 N | 5% | 1560 N | 4.00 | 0 N | 203.21 MN/m | 203.21 MN/m | 1.00x | one slack, the other alone |
+
+Read the 2% block: a pair set against each other at 156 N is 188.64 MN/m at no external
+load, against 94.32 MN/m for one bearing carrying the same preload - exactly twice, which is
+the control, because the load path goes through both bearings and both are deflecting. The
+second bearing carries less as the load rises: at 2.00 times the preload it is down to 28 N,
+and at 2.83 times the preload - 2*sqrt(2), exactly - it carries nothing at all. Up to that
+point the pair is stiffer than one bearing at the same load by the factor in the table,
+2.00x at the preload and 1.00x at lift-off. Past it the pair is one bearing and nothing
+more: at 4.0 times the preload the two stiffnesses are equal, which is the other half of the
+point. A preload buys stiffness for loads of the order of the preload and not for loads far
+above it, and it stops buying anything at 2*sqrt(2) times the preload whatever the bearing
+is.
+
+Every preload in the table gives the same shape, because the model is scale-free in ``Fa /
+F0``: the preload sets the newton value of the stiffness and nothing else. That is checked
+rather than asserted - the ratio column has to agree across the three preloads.
+<!-- preload:end -->
+```
+
+
 ## What the bearing does to the shaft's critical speed
 
 A shaft between two bearings is two springs in series. The critical speed is `sqrt(k/m)/2 pi` on the
@@ -235,9 +287,12 @@ bore, and the lubrication decides the constant.
   approach. Clearance is in now (`stribeck_integral`, `clearance_table`, the section above): the sharing
   is an integral of the load over the loaded arc, and a bearing with clearance is 0.63 times as stiff at
   a load-distribution factor of 0.1 and 0.79 at 0.2, against 1.07 for a ring loaded all the way round -
-  the zero-clearance row reproduces the catalogue's 0.2288 from the geometry, which is the control. What
-  is still absent is a preloaded pair, which is the external load superimposed on the preload rather
-  than the arc closing further, and a combined load.
+  the zero-clearance row reproduces the catalogue's 0.2288 from the geometry, which is the control. A preloaded pair
+  is in now (`preload_table`, the section above): at zero external load it is exactly twice as stiff as
+  one bearing at the same preload, because both bearings deflect, and the second bearing lifts off at
+  2*sqrt(2) times the preload - 1.97x one bearing at the preload's own load, 1.48x at twice it, exactly
+  1.00x at lift-off and past it, where the pair is one bearing again. What is still absent is a
+  combined load, and a preload set by an axial displacement the housing does not hold rigid.
 - **The critical speed is a lumped mass on a spring.** One mass, two springs, so it is a first
   estimate and not a rotor-dynamic analysis. The shaft's own mass is in now
   (`shaft_stiffness_n_per_m`, `rayleigh_equivalent_mass_kg`, the section above), as Rayleigh's single

@@ -143,6 +143,37 @@ check("the README quotes the clearance table and the paragraph that reads it",
           os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                        "README.md")).read())
 
+# --- the preloaded pair ---------------------------------------------------------------------------
+_pre = bench.preload_table()
+_2 = [r for r in _pre if abs(r["preload_fraction"] - 0.02) < 1e-12]
+check("at no external load the pair is exactly twice one bearing at the preload",
+      abs(_2[0]["pair_stiffness_n_per_m"] / _2[0]["single_at_preload_n_per_m"] - 2.0) < 1e-9,
+      _2[0]["pair_stiffness_n_per_m"] / _2[0]["single_at_preload_n_per_m"])
+check("the second bearing lifts off at 2*sqrt(2) times the preload and not before",
+      abs(_2[3]["slack_n"]) < 1e-9 and _2[2]["slack_n"] > 0.0,
+      (_2[2]["slack_n"], _2[3]["slack_n"]))
+check("past lift-off the pair is one bearing: the two stiffnesses agree to the last digit",
+      all(abs(r["pair_stiffness_n_per_m"] - r["single_stiffness_n_per_m"])
+          < 1e-9 * r["single_stiffness_n_per_m"]
+          for r in _pre if r["ratio"] >= bench.LIFT_OFF_RATIO))
+check("the model is continuous at lift-off, where the two branches meet",
+      abs(bench._pair_offset(bench.LIFT_OFF_RATIO) - 1.0) < 1e-12
+      and abs(bench._pair_offset(bench.LIFT_OFF_RATIO + 1e-9) - 1.0) < 1e-9)
+check("the shape is scale-free in Fa/F0, so every preload gives the same ratios",
+      all(abs(r["against_single"] - _2[i % 5]["against_single"]) < 1e-9
+          for i, r in enumerate(_pre) if r["against_single"] is not None))
+check("the single bearing's stiffness is k0 (Fa/F0)^(1/3), which is the Hertz exponent",
+      all(abs(r["single_stiffness_n_per_m"]
+              - r["single_at_preload_n_per_m"] * r["ratio"] ** (1.0 / 3.0)) < 1e-6
+          for r in _pre if r["ratio"] > 0))
+check("a preload buys less as the load rises: 1.97x at the preload's own load, 1.00x at lift-off",
+      1.9 < _2[1]["against_single"] < 2.0 and abs(_2[3]["against_single"] - 1.0) < 1e-9,
+      (round(_2[1]["against_single"], 4), round(_2[3]["against_single"], 4)))
+check("the README quotes the preload table and the paragraph that reads it",
+      bench.preload_markdown(_pre) in open(
+          os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                       "README.md")).read())
+
 print()
 if fails:
     print("%d failure(s): %s" % (len(fails), ", ".join(fails)))

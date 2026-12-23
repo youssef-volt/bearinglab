@@ -337,6 +337,124 @@ def clearance_markdown(rows, load_n: float = 500.0, name: str = "6205") -> str:
     return "\n".join(out)
 
 
+
+#: preloads as fractions of the static rating, which is the scale a catalogue's preload is quoted on
+PRELOAD_FRACTIONS = (0.01, 0.02, 0.05)
+
+#: external load as a multiple of the preload. ``2*sqrt(2)`` is where the unloaded bearing reaches zero
+#: and the pair stops being a pair, so it is a row and not an accident
+PRELOAD_LOAD_RATIOS = (0.0, 1.0, 2.0, 2.0 * math.sqrt(2.0), 4.0)
+
+#: the ratio at which the second bearing lifts off, exactly: ``(1+x)^(3/2) - (1-x)^(3/2)`` at ``x = 1``
+LIFT_OFF_RATIO = 2.0 ** 1.5
+
+
+def _pair_offset(r: float) -> float:
+    """The pair's displacement, as a fraction of the preload's own approach, at ``Fa/F0 = r``.
+
+    Each bearing's axial load goes as its approach to the 3/2 (Hertz on a point contact), so with the
+    rings rigid the two bearings' approaches are ``d0 + u`` and ``d0 - u`` and the external load is the
+    difference of the two forces. Bisection on ``u``; the function is monotone in it.
+    """
+    if r <= 0.0:
+        return 0.0
+    if r >= LIFT_OFF_RATIO:
+        #: past lift-off the loaded bearing alone carries ``Fa``, so its approach is ``Fa^(2/3)``
+        return r ** (2.0 / 3.0) - 1.0
+    lo, hi = 0.0, 1.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if (1.0 + mid) ** 1.5 - (1.0 - mid) ** 1.5 < r:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def preload_table(name: str = "6205", fractions=PRELOAD_FRACTIONS,
+                  ratios=PRELOAD_LOAD_RATIOS):
+    """What a preloaded pair buys, which the Limits say is absent.
+
+    The Limits say a preloaded pair is still absent, and the clearance section says why it is a
+    different calculation: past the point where the arc closes, the load is carried by the difference
+    between two bearings' deflections and not by the arc. That difference is the whole model. Take two
+    bearings set against each other at a preload ``F0``, so each one's approach is ``d0``; an external
+    axial load moves the pair by ``u``, one bearing to ``d0 + u`` and the other to ``d0 - u``, and since
+    a Hertz contact goes as ``approach^(3/2)`` the external load is the difference of the two forces.
+    At zero external load the pair is exactly twice as stiff as one bearing at the preload - that is
+    the control - and the second bearing carries nothing once ``u`` reaches ``d0``, at ``2*sqrt(2)``
+    times the preload. Past that the pair is one bearing again and the preload buys nothing.
+
+    Nothing here is a new constant: ``d0`` comes from the same ``ball_bearing_stiffness_n_per_m`` the
+    stiffness table uses, because ``k0 = 1.5 F0 / d0``.
+    """
+    b = BEARINGS[name]
+    rows = []
+    for frac in fractions:
+        f0 = frac * b["c0_n"]
+        k0 = B.ball_bearing_stiffness_n_per_m(f0, b["ball_mm"] * 1e-3, b["balls"])
+        d0 = 1.5 * f0 / k0
+        for r in ratios:
+            fa = r * f0
+            x = _pair_offset(r)
+            if r <= LIFT_OFF_RATIO:
+                x = min(x, 1.0)
+                k_pair = 1.5 * f0 / d0 * ((1.0 + x) ** 0.5 + (1.0 - x) ** 0.5)
+                slack = f0 * (1.0 - x) ** 1.5
+                state = "both carry it" if r < LIFT_OFF_RATIO else "at lift-off"
+            else:
+                k_pair = 1.5 * f0 / d0 * (1.0 + x) ** 0.5
+                slack = 0.0
+                state = "one slack, the other alone"
+            k_single = k0 * r ** (1.0 / 3.0)
+            rows.append({"preload_n": f0, "preload_fraction": frac, "ratio": r, "load_n": fa,
+                         "offset": x, "slack_n": slack, "pair_stiffness_n_per_m": k_pair,
+                         "single_stiffness_n_per_m": k_single,
+                         "single_at_preload_n_per_m": k0,
+                         "against_single": (k_pair / k_single) if k_single > 0 else None,
+                         "state": state})
+    return rows
+
+
+def preload_markdown(rows, name: str = "6205") -> str:
+    import textwrap
+    out = ["| preload | of C0 | external load | of the preload | what the other bearing carries "
+           "| the pair's stiffness | one bearing at that load | against it | the pair |",
+           "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
+    for r in rows:
+        ratio = "-" if r["against_single"] is None else "%.2fx" % r["against_single"]
+        out.append("| %.0f N | %.0f%% | %.0f N | %.2f | %.0f N | %.2f MN/m | %.2f MN/m | %s | %s |" % (
+            r["preload_n"], 100.0 * r["preload_fraction"], r["load_n"], r["ratio"], r["slack_n"],
+            r["pair_stiffness_n_per_m"] / 1e6, r["single_stiffness_n_per_m"] / 1e6, ratio,
+            r["state"]))
+    out.append("")
+    mid = [r for r in rows if abs(r["preload_fraction"] - 0.02) < 1e-12]
+    zero = mid[0]
+    lift = [r for r in mid if abs(r["ratio"] - LIFT_OFF_RATIO) < 1e-9][0]
+    far = mid[-1]
+    out.append(textwrap.fill(
+        "Read the 2%% block: a pair set against each other at %.0f N is %.2f MN/m at no external load, "
+        "against %.2f MN/m for one bearing carrying the same preload - exactly twice, which is the "
+        "control, because the load path goes through both bearings and both are deflecting. The second "
+        "bearing carries less as the load rises: at %.2f times the preload it is down to %.0f N, and at "
+        "%.2f times the preload - 2*sqrt(2), exactly - it carries nothing at all. Up to that point the "
+        "pair is stiffer than one bearing at the same load by the factor in the table, %.2fx at the "
+        "preload and %.2fx at lift-off. Past it the pair is one bearing and nothing more: at %.1f times "
+        "the preload the two stiffnesses are equal, which is the other half of the point. A preload buys "
+        "stiffness for loads of the order of the preload and not for loads far above it, and it stops "
+        "buying anything at 2*sqrt(2) times the preload whatever the bearing is."
+        % (zero["preload_n"], zero["pair_stiffness_n_per_m"] / 1e6,
+           zero["single_at_preload_n_per_m"] / 1e6, mid[2]["ratio"], mid[2]["slack_n"],
+           lift["ratio"], zero["pair_stiffness_n_per_m"] / zero["single_at_preload_n_per_m"],
+           lift["against_single"], far["ratio"]), width=92))
+    out.append("")
+    out.append(textwrap.fill(
+        "Every preload in the table gives the same shape, because the model is scale-free in "
+        "``Fa / F0``: the preload sets the newton value of the stiffness and nothing else. That is "
+        "checked rather than asserted - the ratio column has to agree across the three preloads.", width=92))
+    return "\n".join(out)
+
+
 SECTIONS = (
     ("load", lambda: load_table(), load_markdown, "load.json"),
     ("hours", lambda: hours_table(), hours_markdown, "hours.json"),
@@ -345,6 +463,7 @@ SECTIONS = (
     ("critical", lambda: critical_table(), critical_markdown, "critical.json"),
     ("shaft_mass", lambda: shaft_mass_table(), shaft_mass_markdown, "shaft_mass.json"),
     ("dn", lambda: dn_table(), dn_markdown, "dn.json"),
+    ("preload", lambda: preload_table(), preload_markdown, "preload.json"),
 )
 
 
@@ -389,6 +508,7 @@ TITLES = {
     "critical": "What the bearing does to the shaft's critical speed",
     "shaft_mass": "The shaft's own mass, which the lumped model leaves out",
     "dn": "The DN limit, which is what a limiting speed really is",
+    "preload": "A preloaded pair, which is the difference between two bearings",
 }
 
 
