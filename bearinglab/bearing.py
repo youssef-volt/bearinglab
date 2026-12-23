@@ -99,6 +99,60 @@ def dn_limit(bore_mm: float, speed_rpm: float) -> float:
     return bore_mm * speed_rpm
 
 
+#: steel's density, kg/m3 - the shaft's own mass is what the lumped model leaves out
+RHO_STEEL = 7850.0
+#: Rayleigh's equivalent mass for a uniform shaft on simple supports with the load at mid-span. It is
+#: the integral of the static deflection curve squared over its value at the load, and the checks
+#: compute that integral rather than trusting this number.
+RAYLEIGH_SHAFT_FACTOR = 17.0 / 35.0
+
+
+def shaft_second_moment_m4(diameter_m: float) -> float:
+    """A round shaft's second moment of area, m4."""
+    if diameter_m <= 0.0:
+        raise ValueError("a diameter is positive")
+    return math.pi * diameter_m ** 4 / 64.0
+
+
+def shaft_stiffness_n_per_m(length_m: float, diameter_m: float,
+                            e_pa: float = E_STEEL_PA) -> float:
+    """A simply supported uniform shaft with the load at mid-span: ``48 E I / L^3``, N/m.
+
+    The cube is the whole of it: a shaft twice as long is eight times as soft, which is why the
+    critical speed of a real shaft falls away faster than its span grows.
+    """
+    if length_m <= 0.0:
+        raise ValueError("a length is positive")
+    return 48.0 * e_pa * shaft_second_moment_m4(diameter_m) / length_m ** 3
+
+
+def shaft_mass_kg(length_m: float, diameter_m: float, rho_kg_m3: float = RHO_STEEL) -> float:
+    """The shaft between the bearings, kg - mass that is moving whether or not it is carrying."""
+    if length_m <= 0.0:
+        raise ValueError("a length is positive")
+    return rho_kg_m3 * math.pi * (0.5 * diameter_m) ** 2 * length_m
+
+
+def rayleigh_equivalent_mass_kg(mass_kg: float, shaft_mass_kg: float,
+                                factor: float = RAYLEIGH_SHAFT_FACTOR) -> float:
+    """``m + 17/35 m_shaft``: the load, plus the share of the shaft that moves with it.
+
+    Rayleigh's method asks what single mass on the same spring has the same kinetic energy at the same
+    deflection. For a uniform shaft on simple supports carrying a central load the answer is 17/35 of
+    the shaft's mass, and it is a property of the deflection curve rather than of the bearing.
+    """
+    if mass_kg <= 0.0 or shaft_mass_kg < 0.0:
+        raise ValueError("a mass is positive and a shaft mass is not negative")
+    return mass_kg + factor * shaft_mass_kg
+
+
+def shaft_mass_critical_rpm(stiffness_n_per_m: float, mass_kg: float, shaft_mass_kg: float,
+                            factor: float = RAYLEIGH_SHAFT_FACTOR) -> float:
+    """The critical speed with the shaft's own mass in it, rpm."""
+    return shaft_critical_speed_rpm(
+        stiffness_n_per_m, rayleigh_equivalent_mass_kg(mass_kg, shaft_mass_kg, factor))
+
+
 def shaft_critical_speed_rpm(stiffness_n_per_m: float, mass_kg: float) -> float:
     """The first critical speed of a mass on that stiffness, rpm: ``sqrt(k/m) / 2 pi * 60``."""
     if mass_kg <= 0.0:

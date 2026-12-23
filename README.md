@@ -125,6 +125,37 @@ can spin that fast.
 <!-- critical:end -->
 ```
 
+## The shaft's own mass, which the lumped model leaves out
+
+`sqrt(k/m)/2 pi` treats everything but the load as massless, and a shaft is not: 25 mm of steel at
+300 mm is 1.16 kg against the 5 kg the model was given, and it is moving. Rayleigh's method asks what
+single mass on the same spring has the same kinetic energy at the same deflection, and for a uniform
+shaft on simple supports carrying a central load the answer is 17/35 of the shaft's mass - a property
+of the deflection curve, which the checks integrate rather than take on trust.
+
+```bash
+python3 -c "import bench; print(bench.shaft_mass_markdown(bench.shaft_mass_table()))"
+```
+```
+<!-- shaft_mass:start -->
+| span | shaft stiffness | in series with the bearing | shaft mass | critical, load only | with the shaft's own mass | the drop |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.2 m | 24.2 MN/m | 20.6 MN/m | 0.77 kg | 19375 rpm | 18689 rpm | 3.5% |
+| 0.3 m | 7.2 MN/m | 6.8 MN/m | 1.16 kg | 11143 rpm | 10565 rpm | 5.2% |
+| 0.4 m | 3.0 MN/m | 3.0 MN/m | 1.54 kg | 7342 rpm | 6847 rpm | 6.7% |
+| 0.6 m | 0.9 MN/m | 0.9 MN/m | 2.31 kg | 4027 rpm | 3639 rpm | 9.6% |
+<!-- shaft_mass:end -->
+```
+
+A 300 mm shaft at 25 mm costs 5% of the critical speed and 600 mm costs 10%, and the shorter the shaft
+the less it costs - 3.5% at 200 mm. That is the opposite way from the bearing's share, which grows as
+the shaft gets stiffer, so on the short stiff shafts where the bearing matters most the lumped number
+is at its most accurate, and the two corrections do not pile up.
+
+What is still missing is the distribution itself: this is one equivalent mass, not a mode shape, so a
+shaft whose mass is not spread evenly, an overhung rotor, or anything where the second mode is close
+behind the first is outside it. Gyroscopics are still absent too.
+
 ## The DN limit, which is what a limiting speed really is
 
 A catalogue's limiting speed is not a property of the steel. It is the speed at which the lubrication
@@ -161,8 +192,13 @@ bore, and the lubrication decides the constant.
 - **Zero clearance, and one ball's worth of contact.** The stiffness uses the Stribeck load sharing
   `Q_max = Fr / (Z J_r(0))` at zero clearance and takes the ring's deflection as that ball's contact
   approach. A preloaded pair, a clearance, or a combined load all move it, and none of them is here.
-- **The critical speed is a lumped mass on a spring.** One mass, two springs, no shaft mass
-  distribution and no gyroscopics, so it is a first estimate and not a rotor-dynamic analysis.
+- **The critical speed is a lumped mass on a spring.** One mass, two springs, so it is a first
+  estimate and not a rotor-dynamic analysis. The shaft's own mass is in now
+  (`shaft_stiffness_n_per_m`, `rayleigh_equivalent_mass_kg`, the section above), as Rayleigh's single
+  equivalent mass - 17/35 of the shaft's, which is what the deflection curve integrates to: a 300 mm
+  shaft at 25 mm takes 5% off the critical speed and 600 mm takes 10%. What is still absent is the
+  distribution itself (one equivalent mass is not a mode shape), any overhung rotor, and the
+  gyroscopics.
 - **No lubrication, no temperature, no mounting.** The DN limit is quoted as `bore x rpm` against the
   classes of lubrication it is usually compared with; the film thickness, the viscosity at
   temperature, and the fits are not modelled.

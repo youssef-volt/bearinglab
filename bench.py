@@ -204,6 +204,44 @@ def critical_markdown(rows, name="6205", load_n=500.0):
     return "\n".join(out)
 
 
+SHAFT_SPANS_M = (0.2, 0.3, 0.4, 0.6)
+SHAFT_DIAMETER_M = 0.025
+SHAFT_LOAD_KG = 5.0
+
+
+def shaft_mass_table(spans_m=SHAFT_SPANS_M, diameter_m=SHAFT_DIAMETER_M, load_kg=SHAFT_LOAD_KG,
+                     name="6205", load_n=500.0):
+    """The critical speed with the shaft's own mass in it, against the lumped one.
+
+    The Limits say the critical speed is one mass on a spring with no shaft mass distribution. The
+    distribution is still not here - this is Rayleigh's single equivalent mass, not a mode shape - but
+    the shaft's mass is, and the row it has to reproduce is the lumped one at zero shaft mass.
+    """
+    b = BEARINGS[name]
+    k_bearing = B.ball_bearing_stiffness_n_per_m(load_n, b["ball_mm"] * 1e-3, b["balls"])
+    rows = []
+    for span in spans_m:
+        k_shaft = B.shaft_stiffness_n_per_m(span, diameter_m)
+        k_series = B.series_stiffness_n_per_m(k_bearing, k_shaft)
+        m_shaft = B.shaft_mass_kg(span, diameter_m)
+        lumped = B.shaft_critical_speed_rpm(k_series, load_kg)
+        rayleigh = B.shaft_mass_critical_rpm(k_series, load_kg, m_shaft)
+        rows.append({"span_m": span, "shaft_n_per_m": k_shaft, "series_n_per_m": k_series,
+                     "shaft_kg": m_shaft, "lumped_rpm": lumped, "rayleigh_rpm": rayleigh,
+                     "drop": 1.0 - rayleigh / lumped})
+    return rows
+
+
+def shaft_mass_markdown(rows) -> str:
+    out = ["| span | shaft stiffness | in series with the bearing | shaft mass | critical, load only | with the shaft's own mass | the drop |",
+           "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.1f m | %.1f MN/m | %.1f MN/m | %.2f kg | %.0f rpm | %.0f rpm | %.1f%% |" % (
+            r["span_m"], r["shaft_n_per_m"] / 1e6, r["series_n_per_m"] / 1e6, r["shaft_kg"],
+            r["lumped_rpm"], r["rayleigh_rpm"], 100.0 * r["drop"]))
+    return "\n".join(out)
+
+
 def dn_table(names=("6203", "6205", "6208")):
     """The DN value at each bearing's own limiting speed, which is what the limit really is.
 
@@ -246,6 +284,7 @@ SECTIONS = (
     ("hours", lambda: hours_table(), hours_markdown, "hours.json"),
     ("stiffness", lambda: stiffness_table(), stiffness_markdown, "stiffness.json"),
     ("critical", lambda: critical_table(), critical_markdown, "critical.json"),
+    ("shaft_mass", lambda: shaft_mass_table(), shaft_mass_markdown, "shaft_mass.json"),
     ("dn", lambda: dn_table(), dn_markdown, "dn.json"),
 )
 
@@ -288,6 +327,7 @@ TITLES = {
     "hours": "The same life in hours",
     "stiffness": "Stiffness, which is a property of the duty",
     "critical": "What the bearing does to the shaft's critical speed",
+    "shaft_mass": "The shaft's own mass, which the lumped model leaves out",
     "dn": "The DN limit, which is what a limiting speed really is",
 }
 

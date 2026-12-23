@@ -85,6 +85,41 @@ check("the bearing is the softer spring on every row, so the critical speed is b
 check("and a stiffer load gives a higher critical speed, monotonically",
       all(b["critical_rpm"] > a["critical_rpm"] for a, b in zip(_crit, _crit[1:])))
 
+# --- the shaft's own mass: Rayleigh's factor comes from the deflection curve, not from a table
+def _deflection(x, length):
+    return x * (3.0 * length ** 2 - 4.0 * x ** 2)
+
+
+_n = 20000
+_h = 0.5 * 0.3 / _n
+_total = 0.0
+for _i in range(_n + 1):
+    _x = _i * _h
+    _w = 1.0 if _i in (0, _n) else (4.0 if _i % 2 else 2.0)
+    _total += _w * _deflection(_x, 0.3) ** 2
+_integral = 2.0 * _total * _h / 3.0   # the curve is symmetric, so twice the half-span
+check("integrating the static deflection curve gives Rayleigh's 17/35 for the shaft's share",
+      abs(_integral / (_deflection(0.15, 0.3) ** 2 * 0.3) - 17.0 / 35.0) < 1e-6,
+      _integral / (_deflection(0.15, 0.3) ** 2 * 0.3))
+check("a shaft of no mass is the lumped model, to the last digit",
+      all(abs(B.shaft_mass_critical_rpm(k, m, 0.0) - B.shaft_critical_speed_rpm(k, m)) < 1e-12
+          for k, m in ((7.2e6, 5.0), (0.9e6, 2.0))))
+check("the shaft's stiffness falls with the cube of the span",
+      abs(B.shaft_stiffness_n_per_m(0.2, 0.025) / B.shaft_stiffness_n_per_m(0.4, 0.025) - 8.0)
+      < 1e-9)
+_sm = bench.shaft_mass_table()
+check("the shaft's mass lowers the critical speed in every row and the table says by how much",
+      all(0.0 < r["drop"] < 0.5 and abs(r["drop"] - (1.0 - r["rayleigh_rpm"] / r["lumped_rpm"])) < 1e-12
+          for r in _sm))
+check("the README quotes the shaft-mass table",
+      all(line in _readme for line in bench.shaft_mass_markdown(_sm).splitlines()
+          if line.startswith("|")))
+_page = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                          "docs", "index.html")).read()
+check("every row on the page is a row of a table, not a paragraph that landed in one",
+      all(w > 1 for w in [r.count("<td>") + r.count("<th>") for r in _page.split("<tr>")[1:]]),
+      sorted({r.count("<td>") + r.count("<th>") for r in _page.split("<tr>")[1:]}))
+
 print()
 if fails:
     print("%d failure(s): %s" % (len(fails), ", ".join(fails)))
