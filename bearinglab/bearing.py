@@ -36,7 +36,8 @@ def hertz_delta_m(force_n: float, radius_m: float, e_pa: float = E_STEEL_PA,
 
 
 def ball_bearing_stiffness_n_per_m(radial_load_n: float, ball_diameter_m: float, count: int,
-                                   e_pa: float = E_STEEL_PA, nu: float = NU_STEEL) -> float:
+                                   e_pa: float = E_STEEL_PA, nu: float = NU_STEEL,
+                                   epsilon: float = 0.5) -> float:
     """Radial stiffness of a ball bearing at zero clearance and a given radial load, N/m.
 
     The most heavily loaded ball carries ``Fr / (Z J_r(0))``; that ball's contact approaches by the
@@ -47,12 +48,65 @@ def ball_bearing_stiffness_n_per_m(radial_load_n: float, ball_diameter_m: float,
     which is the whole of the load dependence: doubling the load raises the stiffness by 2^(1/3),
     not by two. A preloaded pair is stiffer because the preload is a load the contacts already
     carry, and this is the number that says how much.
+
+    ``epsilon`` is the load-distribution factor, which is where the clearance and the preload enter:
+    ``0.5`` is zero clearance and is the catalogue's number, below it the bearing has clearance and
+    fewer balls carry the load, and above ``1`` every ball is loaded, which is what a preload buys. The
+    stiffness follows the sharing directly, because ``Q_max`` is what sets the contact's approach.
     """
     if count <= 0:
         raise ValueError("a bearing has at least one ball")
-    q_max = radial_load_n / (count * STRIBECK_BALL)
+    if epsilon == 0.5:
+        #: the catalogue's number for zero clearance, kept exactly so every table this file already
+        #: published is unchanged; the integral reproduces it to 0.1%, which is checked rather than
+        #: assumed
+        share = STRIBECK_BALL
+    else:
+        share = stribeck_integral(epsilon)
+    q_max = radial_load_n / (count * share)
     delta = hertz_delta_m(q_max, 0.5 * ball_diameter_m, e_pa, nu)
     return 1.5 * radial_load_n / delta
+
+
+def stribeck_integral(epsilon: float, samples: int = 4000) -> float:
+    """``J_r(eps)``: how the radial load is shared between the balls, from the clearance.
+
+    The most heavily loaded ball carries ``Fr / (Z J_r)``, and ``J_r`` is the integral of the load
+    along the loaded arc:
+
+        J_r(eps) = 1/(2 pi) * integral cos(psi) (1 - (1 - cos(psi)) / (2 eps))^(3/2) dpsi
+
+    over the arc that is actually in contact. ``eps`` is the load-distribution factor: ``0.5`` is zero
+    clearance, below it the bearing has clearance and fewer balls carry the load, and ``1`` is the
+    point where the arc has closed into the whole ring. The first of those is the control - the
+    integral gives ``0.22883`` against the catalogue's ``0.2288`` for a ball bearing - and the second
+    is the other end of what this integral describes.
+
+    What it does not describe is a preload. Beyond ``eps = 1`` the ring is loaded everywhere and the
+    external load is carried by the difference between the balls' deflections rather than by the arc
+    closing, so the case is the preload superimposed on the external load and not this integral
+    continued: run the formula past ``1`` and it falls away to nothing, which is the arithmetic of a
+    cosine over a full circle and not a bearing going soft.
+
+    Simpson's rule on the loaded arc, which is the whole circle once ``eps >= 1``.
+    """
+    if epsilon <= 0.0:
+        raise ValueError("a load-distribution factor is positive")
+    if epsilon < 1.0:
+        psi_0 = math.acos(max(-1.0, 1.0 - 2.0 * epsilon))
+    else:
+        psi_0 = math.pi
+
+    def f(psi):
+        inside = 1.0 - (1.0 - math.cos(psi)) / (2.0 * epsilon)
+        return math.cos(psi) * max(inside, 0.0) ** 1.5
+
+    n = samples if samples % 2 == 0 else samples + 1
+    h = 2.0 * psi_0 / n
+    total = f(-psi_0) + f(psi_0)
+    for i in range(1, n):
+        total += (4.0 if i % 2 else 2.0) * f(-psi_0 + i * h)
+    return total * h / 3.0 / (2.0 * math.pi)
 
 
 def equivalent_load_n(fr_n: float, fa_n: float, x: float = 1.0, y: float = 0.0) -> float:

@@ -279,10 +279,69 @@ def dn_markdown(rows):
     return "\n".join(out)
 
 
+#: the load-distribution factors the clearance is swept over. 0.5 is zero clearance, which is the
+#: catalogue's number and the control; below it the bearing has clearance and fewer balls carry the
+#: load; 1 is where the loaded arc has closed into the whole ring
+EPSILONS = (0.1, 0.2, 0.35, 0.5, 0.75, 1.0)
+
+
+def clearance_table(load_n: float = 500.0, name: str = "6205", epsilons=EPSILONS):
+    """What clearance does to the stiffness, which the Limits say is a zero-clearance number only.
+
+    The Limits say the stiffness takes the Stribeck sharing at zero clearance, that "a preloaded pair,
+    a clearance, or a combined load all move it, and none of them is here". The sharing is the whole of
+    it: the most heavily loaded ball carries ``Fr / (Z J_r(eps))``, so the same bearing with clearance
+    is softer and one whose ring is loaded all the way round is stiffer, and both are the same integral
+    at different ``eps``. The zero-clearance row is the control - it has to be the number the rest of
+    the file already publishes - and the whole-ring row is where this integral stops describing a
+    bearing at all, because a preload is the external load superimposed on an existing one and not the
+    arc closing further.
+    """
+    b = BEARINGS[name]
+    rows = []
+    for eps in epsilons:
+        j = B.stribeck_integral(eps)
+        k = B.ball_bearing_stiffness_n_per_m(load_n, b["ball_mm"] * 1e-3, b["balls"], epsilon=eps)
+        rows.append({"epsilon": eps, "j_r": j, "share": 1.0 / (b["balls"] * j),
+                     "stiffness_mn_m": k / 1e6,
+                     "stiffness_n_per_m": k})
+    base = [r for r in rows if abs(r["epsilon"] - 0.5) < 1e-12][0]["stiffness_n_per_m"]
+    for r in rows:
+        r["ratio"] = r["stiffness_n_per_m"] / base
+    return rows
+
+
+def clearance_markdown(rows, load_n: float = 500.0, name: str = "6205") -> str:
+    import textwrap
+    out = ["| load distribution | the sharing integral J_r | the worst ball carries | stiffness | against zero clearance |",
+           "| ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.2f | %.5f | %.3f Fr | %.1f MN/m | %.3fx |" % (
+            r["epsilon"], r["j_r"], r["share"], r["stiffness_mn_m"], r["ratio"]))
+    out.append("")
+    zero = [r for r in rows if abs(r["epsilon"] - 0.5) < 1e-12][0]
+    loose = rows[0]
+    ring = rows[-1]
+    out.append(textwrap.fill(
+        "At zero clearance the integral is %.5f against the catalogue's %.4f, which is the control: "
+        "this is the number the stiffness table above was always using. Give the same bearing clearance "
+        "and the arc shrinks: at %.2f the worst ball carries %.3f of the radial load against %.3f at "
+        "zero clearance, so the bearing is %.2f times as stiff and the shaft's critical speed falls "
+        "with the square root of that. Take it the other way and load the whole ring - %.2f of the "
+        "zero-clearance number, which is the most a closed arc can buy. A preload is not the next row "
+        "of this table: past the point where the arc closes the load is carried by the difference "
+        "between the balls' deflections rather than by the arc, which is the external load superimposed "
+        "on the preload and a different calculation."
+        % (zero["j_r"], B.STRIBECK_BALL, loose["epsilon"], loose["share"], zero["share"],
+           loose["ratio"], ring["ratio"]), width=92))
+    return "\n".join(out)
+
+
 SECTIONS = (
     ("load", lambda: load_table(), load_markdown, "load.json"),
     ("hours", lambda: hours_table(), hours_markdown, "hours.json"),
     ("stiffness", lambda: stiffness_table(), stiffness_markdown, "stiffness.json"),
+    ("clearance", lambda: clearance_table(), clearance_markdown, "clearance.json"),
     ("critical", lambda: critical_table(), critical_markdown, "critical.json"),
     ("shaft_mass", lambda: shaft_mass_table(), shaft_mass_markdown, "shaft_mass.json"),
     ("dn", lambda: dn_table(), dn_markdown, "dn.json"),
@@ -326,6 +385,7 @@ TITLES = {
     "load": "Life against load, and the two exponents",
     "hours": "The same life in hours",
     "stiffness": "Stiffness, which is a property of the duty",
+    "clearance": "Clearance, which moves the sharing",
     "critical": "What the bearing does to the shaft's critical speed",
     "shaft_mass": "The shaft's own mass, which the lumped model leaves out",
     "dn": "The DN limit, which is what a limiting speed really is",

@@ -92,6 +92,47 @@ as well as the rating.
 <!-- stiffness:end -->
 ```
 
+## Clearance, which moves the sharing
+
+The Limits say the stiffness is a zero-clearance number, and that a clearance or a preload moves it. It
+moves by the sharing, and the sharing is an integral: the most heavily loaded ball carries
+`Fr / (Z J_r(eps))`, where `eps` is the load-distribution factor - `0.5` at zero clearance, below it the
+bearing has clearance and only part of the ring is in contact, and `1` is where the loaded arc has
+closed into the whole circle.
+
+```bash
+python3 -c "import bench; print(bench.clearance_markdown(bench.clearance_table()))"
+```
+```
+<!-- clearance:start -->
+| load distribution | the sharing integral J_r | the worst ball carries | stiffness | against zero clearance |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.10 | 0.11557 | 0.961 Fr | 88.2 MN/m | 0.634x |
+| 0.20 | 0.15904 | 0.699 Fr | 109.1 MN/m | 0.785x |
+| 0.35 | 0.20122 | 0.552 Fr | 127.7 MN/m | 0.918x |
+| 0.50 | 0.22883 | 0.486 Fr | 139.1 MN/m | 1.000x |
+| 0.75 | 0.25367 | 0.438 Fr | 149.0 MN/m | 1.071x |
+| 1.00 | 0.25465 | 0.436 Fr | 149.4 MN/m | 1.074x |
+
+At zero clearance the integral is 0.22883 against the catalogue's 0.2288, which is the
+control: this is the number the stiffness table above was always using. Give the same
+bearing clearance and the arc shrinks: at 0.10 the worst ball carries 0.961 of the radial
+load against 0.486 at zero clearance, so the bearing is 0.63 times as stiff and the shaft's
+critical speed falls with the square root of that. Take it the other way and load the whole
+ring - 1.07 of the zero-clearance number, which is the most a closed arc can buy. A preload
+is not the next row of this table: past the point where the arc closes the load is carried
+by the difference between the balls' deflections rather than by the arc, which is the
+external load superimposed on the preload and a different calculation.
+<!-- clearance:end -->
+```
+
+So a bearing with clearance is a softer bearing than the catalogue's stiffness says, by a fifth at a
+sharing factor of 0.2 and by a third at 0.1, and the whole-ring limit is worth 7% the other way. The
+zero-clearance row is the control: the integral reproduces the catalogue's 0.2288 from the geometry
+alone, which is what makes the rest of the column worth reading. A preload is not on this table and is
+not the same calculation - past the point where the arc closes, the external load is carried by the
+difference between the balls' deflections, which is the preload with the load superimposed on it.
+
 ## What the bearing does to the shaft's critical speed
 
 A shaft between two bearings is two springs in series. The critical speed is `sqrt(k/m)/2 pi` on the
@@ -191,7 +232,12 @@ bore, and the lubrication decides the constant.
   bearing's own `e`, and the tables here are radial only, so `X = 1` and `Y = 0` throughout.
 - **Zero clearance, and one ball's worth of contact.** The stiffness uses the Stribeck load sharing
   `Q_max = Fr / (Z J_r(0))` at zero clearance and takes the ring's deflection as that ball's contact
-  approach. A preloaded pair, a clearance, or a combined load all move it, and none of them is here.
+  approach. Clearance is in now (`stribeck_integral`, `clearance_table`, the section above): the sharing
+  is an integral of the load over the loaded arc, and a bearing with clearance is 0.63 times as stiff at
+  a load-distribution factor of 0.1 and 0.79 at 0.2, against 1.07 for a ring loaded all the way round -
+  the zero-clearance row reproduces the catalogue's 0.2288 from the geometry, which is the control. What
+  is still absent is a preloaded pair, which is the external load superimposed on the preload rather
+  than the arc closing further, and a combined load.
 - **The critical speed is a lumped mass on a spring.** One mass, two springs, so it is a first
   estimate and not a rotor-dynamic analysis. The shaft's own mass is in now
   (`shaft_stiffness_n_per_m`, `rayleigh_equivalent_mass_kg`, the section above), as Rayleigh's single

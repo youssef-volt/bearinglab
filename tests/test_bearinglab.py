@@ -120,6 +120,29 @@ check("every row on the page is a row of a table, not a paragraph that landed in
       all(w > 1 for w in [r.count("<td>") + r.count("<th>") for r in _page.split("<tr>")[1:]]),
       sorted({r.count("<td>") + r.count("<th>") for r in _page.split("<tr>")[1:]}))
 
+# --- clearance, which moves the sharing --------------------------------------------------------
+_clear = bench.clearance_table()
+check("the sharing integral reproduces the catalogue's zero-clearance number from the geometry",
+      abs(B.stribeck_integral(0.5) - B.STRIBECK_BALL) < 0.001,
+      (B.stribeck_integral(0.5), B.STRIBECK_BALL))
+check("the zero-clearance row is the stiffness the table above already publishes",
+      abs(_clear[3]["stiffness_n_per_m"]
+          - B.ball_bearing_stiffness_n_per_m(500.0, 7.94e-3, 9)) < 1e-6,
+      _clear[3]["stiffness_n_per_m"])
+check("the sharing integral rises with the load distribution, over the range the arc is closed in",
+      all(b["j_r"] > a["j_r"] for a, b in zip(_clear, _clear[1:])),
+      [round(r["j_r"], 5) for r in _clear])
+check("so clearance is softer and a closed arc is stiffer, and the sweep spans both",
+      _clear[0]["ratio"] < 0.7 and _clear[-1]["ratio"] > 1.05,
+      (round(_clear[0]["ratio"], 3), round(_clear[-1]["ratio"], 3)))
+check("and the worst ball carries more of the load the looser the bearing is",
+      _clear[0]["share"] > 2.0 * _clear[-1]["share"],
+      (round(_clear[0]["share"], 3), round(_clear[-1]["share"], 3)))
+check("the README quotes the clearance table and the paragraph that reads it",
+      bench.clearance_markdown(_clear) in open(
+          os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                       "README.md")).read())
+
 print()
 if fails:
     print("%d failure(s): %s" % (len(fails), ", ".join(fails)))
