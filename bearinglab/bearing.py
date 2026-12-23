@@ -219,3 +219,45 @@ def series_stiffness_n_per_m(*stiffnesses: float) -> float:
     if any(k <= 0.0 for k in stiffnesses):
         raise ValueError("a stiffness is positive")
     return 1.0 / sum(1.0 / k for k in stiffnesses)
+
+
+#: SKF's deep-groove ball bearing factors: the thrust ratio ``Fa/C0``, and the ``e`` and ``Y`` it gives.
+#: Supplied from the catalogue and not derived - which is the whole of what this section adds and the
+#: whole of its limit.
+DEEP_GROOVE_FACTORS = ((0.025, 0.22, 2.00), (0.04, 0.24, 1.80), (0.07, 0.27, 1.60),
+                       (0.13, 0.31, 1.40), (0.25, 0.37, 1.20), (0.50, 0.44, 1.00))
+
+
+def deep_groove_factors(fa_over_c0: float, table=DEEP_GROOVE_FACTORS):
+    """``e`` and ``Y`` at a thrust ratio, linearly interpolated between the catalogue's rows.
+
+    ``e`` is the ratio ``Fa/Fr`` at which the thrust starts to matter, and it is not a constant: it
+    rises from 0.22 to 0.44 as the thrust grows against the static rating, so a bearing carrying a lot
+    of thrust starts to count it at a higher radial load than a lightly thrusted one does. Both ends are
+    clamped, which is the catalogue's own instruction outside the tabulated range.
+    """
+    if fa_over_c0 <= table[0][0]:
+        return table[0][1], table[0][2]
+    if fa_over_c0 >= table[-1][0]:
+        return table[-1][1], table[-1][2]
+    for (r0, e0, y0), (r1, e1, y1) in zip(table, table[1:]):
+        if r0 <= fa_over_c0 <= r1:
+            f = (fa_over_c0 - r0) / (r1 - r0)
+            return e0 + f * (e1 - e0), y0 + f * (y1 - y0)
+    raise AssertionError("unreachable")
+
+
+def combined_load_n(fr_n: float, fa_n: float, c0_n: float, table=DEEP_GROOVE_FACTORS):
+    """``P`` for a radial and a thrust load together, with the catalogue's own rule.
+
+    Below ``Fa/Fr = e`` the thrust does nothing to the life and ``P = Fr``; above it
+    ``P = 0.56 Fr + Y Fa``. Both numbers are the catalogue's, and the rule is not a smooth function of
+    the thrust: at the crossing the equivalent load jumps, which is why the table has a column for the
+    side of it each row is on.
+    """
+    if fr_n <= 0.0:
+        raise ValueError("a radial load is positive")
+    e, y = deep_groove_factors(fa_n / c0_n, table)
+    if fa_n / fr_n <= e:
+        return fr_n, e, y, "radial only"
+    return 0.56 * fr_n + y * fa_n, e, y, "0.56 Fr + Y Fa"

@@ -57,6 +57,57 @@ def load_table(ratios=(0.5, 0.25, 0.125, 0.0625, 0.03125), c_n=14800.0):
     return rows
 
 
+def combined_table(fr_n=1000.0, thrust_ratios=(0.0, 0.1, 0.25, 0.5, 1.0, 2.0), c_n=14800.0,
+                   c0_n=7800.0):
+    """A radial load with a thrust load beside it: the equivalent load, and what the thrust costs.
+
+    The Limits say the tables are radial only, ``X = 1`` and ``Y = 0`` throughout, because the factors
+    depend on the contact angle and on ``Fa/Fr`` against the bearing's own ``e``. This is that rule with
+    the catalogue's own factors, swept over the thrust the bearing might carry. The first row is the
+    control: with no thrust the equivalent load has to be the radial one exactly and the life has to be
+    the radial table's, or the two sections are not the same bearing.
+    """
+    rows = []
+    base_life = B.life_mrev(c_n, fr_n, 3.0)
+    for ratio in thrust_ratios:
+        fa = ratio * fr_n
+        p, e, y, rule = B.combined_load_n(fr_n, fa, c0_n)
+        life = B.life_mrev(c_n, p, 3.0)
+        rows.append({"thrust_ratio": ratio, "fa_n": fa, "fr_n": fr_n, "e": e, "y": y,
+                     "rule": rule, "p_n": p, "p_over_fr": p / fr_n,
+                     "life_mrev": life, "life_frac": life / base_life})
+    return rows
+
+
+def combined_markdown(rows) -> str:
+    out = ["| thrust over radial | thrust (N) | e | Y | which rule applies | equivalent load | over the radial load | life | against the radial-only life |",
+           "| ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.2f | %.0f | %.3f | %.3f | %s | %.0f N | %.3f | %.3g Mrev | %.3f |" % (
+            r["thrust_ratio"], r["fa_n"], r["e"], r["y"], r["rule"], r["p_n"],
+            r["p_over_fr"], r["life_mrev"], r["life_frac"]))
+    out.append("")
+    first, last = rows[0], rows[-1]
+    crossed = [r for r in rows if r["rule"] != "radial only"]
+    out.append(textwrap.fill(
+        "The first row is the control: no thrust, the radial load exactly, and the radial table's own "
+        "life - %.3f of it. The thrust does nothing at all until it reaches ``e`` times the radial load, "
+        "and then it does a great deal: at equal radial and thrust loads the equivalent load is %.0f%% "
+        "higher and the life %.0f%% of the radial-only one, and at twice the radial load the "
+        "equivalent load is "
+        "%.2f times the radial one and the life is %.1f%% of it. A radial-only table does not understate "
+        "that by a little - it overstates the life by a factor of %.0f. The crossing is the other thing "
+        "worth seeing: ``e`` is not a constant but rises from %.2f to %.2f as the thrust grows against "
+        "the static rating, so a bearing carrying more thrust also waits for more radial load before it "
+        "counts it, and the first row past the crossing is %.2f, not a fixed number. What is supplied is "
+        "the whole of the factor table; what is absent is a contact angle other than the deep groove's, "
+        "and a combined load on the preloaded pair." % (
+            first["life_frac"], 100.0 * (crossed[2]["p_over_fr"] - 1.0),
+            100.0 * crossed[2]["life_frac"], last["p_over_fr"], 100.0 * last["life_frac"],
+            1.0 / last["life_frac"], first["e"], last["e"], crossed[0]["thrust_ratio"]), width=92))
+    return "\n".join(out)
+
+
 def load_markdown(rows, c_n=14800.0):
     out = ["| load | load (N) | ball bearing, (C/P)^3 | roller bearing, (C/P)^(10/3) |"
            " roller over ball |",
@@ -465,6 +516,7 @@ SECTIONS = (
     ("shaft_mass", lambda: shaft_mass_table(), shaft_mass_markdown, "shaft_mass.json"),
     ("dn", lambda: dn_table(), dn_markdown, "dn.json"),
     ("preload", lambda: preload_table(), preload_markdown, "preload.json"),
+    ("combined", lambda: combined_table(), combined_markdown, "combined.json"),
 )
 
 
@@ -510,6 +562,7 @@ TITLES = {
     "shaft_mass": "The shaft's own mass, which the lumped model leaves out",
     "dn": "The DN limit, which is what a limiting speed really is",
     "preload": "A preloaded pair, which is the difference between two bearings",
+    "combined": "A radial load with a thrust load beside it",
 }
 
 

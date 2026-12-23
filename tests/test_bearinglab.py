@@ -174,6 +174,26 @@ check("the README quotes the preload table and the paragraph that reads it",
           os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                        "README.md")).read())
 
+_comb = bench.combined_table()
+check("no thrust is the radial load exactly, which is the control",
+      _comb[0]["p_n"] == 1000.0 and _comb[0]["life_frac"] == 1.0 and _comb[0]["rule"] == "radial only")
+check("the thrust is ignored below e and counted above it",
+      all(r["rule"] == "radial only" for r in _comb if r["thrust_ratio"] <= r["e"])
+      and all(r["rule"] != "radial only" for r in _comb if r["thrust_ratio"] > r["e"]))
+check("above the crossing the equivalent load is 0.56 Fr + Y Fa to the last bit",
+      all(abs(r["p_n"] - (0.56 * 1000.0 + r["y"] * r["fa_n"])) < 1e-9
+          for r in _comb if r["rule"] != "radial only"))
+check("e and Y come from the catalogue's rows and rise and fall as it does",
+      B.deep_groove_factors(0.025) == (0.22, 2.00) and B.deep_groove_factors(0.50) == (0.44, 1.00)
+      and B.deep_groove_factors(0.001) == (0.22, 2.00) and B.deep_groove_factors(9.0) == (0.44, 1.00)
+      and B.deep_groove_factors(0.07)[0] == 0.27)
+check("a thrust equal to the radial load costs a factor of seven in life",
+      6.0 < 1.0 / _comb[4]["life_frac"] < 9.0, _comb[4]["life_frac"])
+check("the README quotes the combined-load table",
+      all(ln in open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                  "README.md")).read()
+          for ln in bench.combined_markdown(_comb).splitlines() if ln.startswith("|")))
+
 print()
 if fails:
     print("%d failure(s): %s" % (len(fails), ", ".join(fails)))

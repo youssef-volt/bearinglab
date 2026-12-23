@@ -275,6 +275,46 @@ bore, and the lubrication decides the constant.
 <!-- dn:end -->
 ```
 
+## A radial load with a thrust load beside it
+
+The Limits say the tables are radial only, `X = 1` and `Y = 0` throughout, because which factors apply
+depends on the contact angle and on `Fa/Fr` against the bearing's own `e`. That rule is small enough to
+put in: below `Fa/Fr = e` the thrust does nothing to the life and `P = Fr`, and above it
+`P = 0.56 Fr + Y Fa`, with `e` and `Y` from the catalogue's table against `Fa/C0`. The load is held at
+1 kN radial and the thrust swept from none to twice it.
+
+<!-- combined:start -->
+| thrust over radial | thrust (N) | e | Y | which rule applies | equivalent load | over the radial load | life | against the radial-only life |
+| ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| 0.00 | 0 | 0.220 | 2.000 | radial only | 1000 N | 1.000 | 3.24e+03 Mrev | 1.000 |
+| 0.10 | 100 | 0.220 | 2.000 | radial only | 1000 N | 1.000 | 3.24e+03 Mrev | 1.000 |
+| 0.25 | 250 | 0.229 | 1.906 | 0.56 Fr + Y Fa | 1036 N | 1.036 | 2.91e+03 Mrev | 0.898 |
+| 0.50 | 500 | 0.264 | 1.639 | 0.56 Fr + Y Fa | 1380 N | 1.380 | 1.23e+03 Mrev | 0.381 |
+| 1.00 | 1000 | 0.309 | 1.406 | 0.56 Fr + Y Fa | 1966 N | 1.966 | 427 Mrev | 0.132 |
+| 2.00 | 2000 | 0.372 | 1.195 | 0.56 Fr + Y Fa | 2950 N | 2.950 | 126 Mrev | 0.039 |
+
+The first row is the control: no thrust, the radial load exactly, and the radial table's own
+life - 1.000 of it. The thrust does nothing at all until it reaches ``e`` times the radial
+load, and then it does a great deal: at equal radial and thrust loads the equivalent load is
+97% higher and the life 13% of the radial-only one, and at twice the radial load the
+equivalent load is 2.95 times the radial one and the life is 3.9% of it. A radial-only table
+does not understate that by a little - it overstates the life by a factor of 26. The
+crossing is the other thing worth seeing: ``e`` is not a constant but rises from 0.22 to
+0.37 as the thrust grows against the static rating, so a bearing carrying more thrust also
+waits for more radial load before it counts it, and the first row past the crossing is 0.25,
+not a fixed number. What is supplied is the whole of the factor table; what is absent is a
+contact angle other than the deep groove's, and a combined load on the preloaded pair.
+<!-- combined:end -->
+
+The first row is the control: no thrust, the radial load exactly, the radial table's own life. What the
+thrust does above the crossing is the point - at half the radial load the equivalent load is 38% higher
+and the life 38% of what a radial-only table would have said, and at twice it the life is under 4% of
+it. The crossing itself is not a constant: `e` rises from 0.22 to 0.37 as the thrust grows against the
+static rating, so a bearing carrying more thrust also waits for more radial load before it counts it.
+Both `e` and `Y` are supplied from the catalogue, which is the same limitation the section above
+carries, and the rule is a step rather than a curve - at the crossing the equivalent load jumps, which
+is why the table says which side of it each row is on.
+
 ## Limits
 
 - **A model, not a machine.** No bearing was run and nothing was measured. The ratings are SKF's
@@ -282,7 +322,12 @@ bore, and the lubrication decides the constant.
   geometry for those sizes.
 - **The X and Y factors are the catalogue's, not derived.** `equivalent_load_n` is the arithmetic
   `P = X Fr + Y Fa`; which `X` and `Y` apply depends on the contact angle and on `Fa/Fr` against the
-  bearing's own `e`, and the tables here are radial only, so `X = 1` and `Y = 0` throughout.
+  bearing's own `e`. A combined load is in now (`deep_groove_factors`, `combined_load_n`, the section
+  above): below `Fa/Fr = e` the thrust is ignored and above it `P = 0.56 Fr + Y Fa`, with `e` and `Y`
+  from SKF's deep-groove table against `Fa/C0` - so a thrust equal to the radial load costs 87% of the
+  life, and twice it costs 96% of it. The factor table is supplied and is the whole of that section's
+  limit; what is still absent is any contact angle but the deep groove's, and a combined load on the
+  preloaded pair below.
 - **Zero clearance, and one ball's worth of contact.** The stiffness uses the Stribeck load sharing
   `Q_max = Fr / (Z J_r(0))` at zero clearance and takes the ring's deflection as that ball's contact
   approach. Clearance is in now (`stribeck_integral`, `clearance_table`, the section above): the sharing
@@ -292,8 +337,9 @@ bore, and the lubrication decides the constant.
   is in now (`preload_table`, the section above): at zero external load it is exactly twice as stiff as
   one bearing at the same preload, because both bearings deflect, and the second bearing lifts off at
   2*sqrt(2) times the preload - 1.97x one bearing at the preload's own load, 1.48x at twice it, exactly
-  1.00x at lift-off and past it, where the pair is one bearing again. What is still absent is a
-  combined load, and a preload set by an axial displacement the housing does not hold rigid.
+  1.00x at lift-off and past it, where the pair is one bearing again. The combined load is in now (the
+  section above), so what is still absent from the pair is a preload set by an axial displacement the
+  housing does not hold rigid, and a pair carrying thrust as well as the preload.
 - **The critical speed is a lumped mass on a spring.** One mass, two springs, so it is a first
   estimate and not a rotor-dynamic analysis. The shaft's own mass is in now
   (`shaft_stiffness_n_per_m`, `rayleigh_equivalent_mass_kg`, the section above), as Rayleigh's single
