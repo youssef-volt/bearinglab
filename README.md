@@ -150,21 +150,21 @@ python3 -c "import bench; print(bench.preload_markdown(bench.preload_table()))"
 <!-- preload:start -->
 | preload | of C0 | external load | of the preload | what the other bearing carries | the pair's stiffness | one bearing at that load | against it | the pair |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 78 N | 1% | 0 N | 0.00 | 78 N | 149.72 MN/m | 0.00 MN/m | - | both carry it |
-| 78 N | 1% | 78 N | 1.00 | 42 N | 147.55 MN/m | 74.86 MN/m | 1.97x | both carry it |
-| 78 N | 1% | 156 N | 2.00 | 14 N | 139.33 MN/m | 94.32 MN/m | 1.48x | both carry it |
-| 78 N | 1% | 221 N | 2.83 | 0 N | 105.87 MN/m | 105.87 MN/m | 1.00x | at lift-off |
-| 78 N | 1% | 312 N | 4.00 | 0 N | 118.84 MN/m | 118.84 MN/m | 1.00x | one slack, the other alone |
-| 156 N | 2% | 0 N | 0.00 | 156 N | 188.64 MN/m | 0.00 MN/m | - | both carry it |
-| 156 N | 2% | 156 N | 1.00 | 85 N | 185.90 MN/m | 94.32 MN/m | 1.97x | both carry it |
-| 156 N | 2% | 312 N | 2.00 | 28 N | 175.55 MN/m | 118.84 MN/m | 1.48x | both carry it |
-| 156 N | 2% | 441 N | 2.83 | 0 N | 133.39 MN/m | 133.39 MN/m | 1.00x | at lift-off |
-| 156 N | 2% | 624 N | 4.00 | 0 N | 149.72 MN/m | 149.72 MN/m | 1.00x | one slack, the other alone |
-| 390 N | 5% | 0 N | 0.00 | 390 N | 256.03 MN/m | 0.00 MN/m | - | both carry it |
-| 390 N | 5% | 390 N | 1.00 | 212 N | 252.30 MN/m | 128.01 MN/m | 1.97x | both carry it |
-| 390 N | 5% | 780 N | 2.00 | 70 N | 238.26 MN/m | 161.29 MN/m | 1.48x | both carry it |
-| 390 N | 5% | 1103 N | 2.83 | 0 N | 181.04 MN/m | 181.04 MN/m | 1.00x | at lift-off |
-| 390 N | 5% | 1560 N | 4.00 | 0 N | 203.21 MN/m | 203.21 MN/m | 1.00x | one slack, the other alone |
+| 78 N | 1% | 0 N | 0.00 | 78 N | 149.72 MN/m | 0.00 MN/m | - | both |
+| 78 N | 1% | 78 N | 1.00 | 42 N | 147.55 MN/m | 74.86 MN/m | 1.97x | both |
+| 78 N | 1% | 156 N | 2.00 | 14 N | 139.33 MN/m | 94.32 MN/m | 1.48x | both |
+| 78 N | 1% | 221 N | 2.83 | 0 N | 105.87 MN/m | 105.87 MN/m | 1.00x | lift-off |
+| 78 N | 1% | 312 N | 4.00 | 0 N | 118.84 MN/m | 118.84 MN/m | 1.00x | one only |
+| 156 N | 2% | 0 N | 0.00 | 156 N | 188.64 MN/m | 0.00 MN/m | - | both |
+| 156 N | 2% | 156 N | 1.00 | 85 N | 185.90 MN/m | 94.32 MN/m | 1.97x | both |
+| 156 N | 2% | 312 N | 2.00 | 28 N | 175.55 MN/m | 118.84 MN/m | 1.48x | both |
+| 156 N | 2% | 441 N | 2.83 | 0 N | 133.39 MN/m | 133.39 MN/m | 1.00x | lift-off |
+| 156 N | 2% | 624 N | 4.00 | 0 N | 149.72 MN/m | 149.72 MN/m | 1.00x | one only |
+| 390 N | 5% | 0 N | 0.00 | 390 N | 256.03 MN/m | 0.00 MN/m | - | both |
+| 390 N | 5% | 390 N | 1.00 | 212 N | 252.30 MN/m | 128.01 MN/m | 1.97x | both |
+| 390 N | 5% | 780 N | 2.00 | 70 N | 238.26 MN/m | 161.29 MN/m | 1.48x | both |
+| 390 N | 5% | 1103 N | 2.83 | 0 N | 181.04 MN/m | 181.04 MN/m | 1.00x | lift-off |
+| 390 N | 5% | 1560 N | 4.00 | 0 N | 203.21 MN/m | 203.21 MN/m | 1.00x | one only |
 
 Read the 2% block: a pair set against each other at 156 N is 188.64 MN/m at no external
 load, against 94.32 MN/m for one bearing carrying the same preload - exactly twice, which is
@@ -178,9 +178,10 @@ point. A preload buys stiffness for loads of the order of the preload and not fo
 above it, and it stops buying anything at 2*sqrt(2) times the preload whatever the bearing
 is.
 
-Every preload in the table gives the same shape, because the model is scale-free in ``Fa /
-F0``: the preload sets the newton value of the stiffness and nothing else. That is checked
-rather than asserted - the ratio column has to agree across the three preloads.
+Every preload in the table gives the same shape, because the model is scale-free in the
+external load over the preload: the preload sets the newton value of the stiffness and
+nothing else. That is checked rather than asserted - the ratio column has to agree across
+the three preloads.
 <!-- preload:end -->
 ```
 

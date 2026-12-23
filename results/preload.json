@@ -10,7 +10,7 @@
     "single_stiffness_n_per_m": 0.0,
     "single_at_preload_n_per_m": 74862284.27053522,
     "against_single": null,
-    "state": "both carry it"
+    "state": "both"
   },
   {
     "preload_n": 78.0,
@@ -23,7 +23,7 @@
     "single_stiffness_n_per_m": 74862284.27053522,
     "single_at_preload_n_per_m": 74862284.27053522,
     "against_single": 1.9709093591383984,
-    "state": "both carry it"
+    "state": "both"
   },
   {
     "preload_n": 78.0,
@@ -36,7 +36,7 @@
     "single_stiffness_n_per_m": 94320567.79566118,
     "single_at_preload_n_per_m": 74862284.27053522,
     "against_single": 1.477243132305391,
-    "state": "both carry it"
+    "state": "both"
   },
   {
     "preload_n": 78.0,
@@ -49,7 +49,7 @@
     "single_stiffness_n_per_m": 105871257.72562094,
     "single_at_preload_n_per_m": 74862284.27053522,
     "against_single": 1.0,
-    "state": "at lift-off"
+    "state": "lift-off"
   },
   {
     "preload_n": 78.0,
@@ -62,7 +62,7 @@
     "single_stiffness_n_per_m": 118836468.80378999,
     "single_at_preload_n_per_m": 74862284.27053522,
     "against_single": 1.0000000000000002,
-    "state": "one slack, the other alone"
+    "state": "one only"
   },
   {
     "preload_n": 156.0,
@@ -75,7 +75,7 @@
     "single_stiffness_n_per_m": 0.0,
     "single_at_preload_n_per_m": 94320567.79566117,
     "against_single": null,
-    "state": "both carry it"
+    "state": "both"
   },
   {
     "preload_n": 156.0,
@@ -88,7 +88,7 @@
     "single_stiffness_n_per_m": 94320567.79566117,
     "single_at_preload_n_per_m": 94320567.79566117,
     "against_single": 1.9709093591383984,
-    "state": "both carry it"
+    "state": "both"
   },
   {
     "preload_n": 156.0,
@@ -101,7 +101,7 @@
     "single_stiffness_n_per_m": 118836468.80378999,
     "single_at_preload_n_per_m": 94320567.79566117,
     "against_single": 1.477243132305391,
-    "state": "both carry it"
+    "state": "both"
   },
   {
     "preload_n": 156.0,
@@ -114,7 +114,7 @@
     "single_stiffness_n_per_m": 133389426.18735501,
     "single_at_preload_n_per_m": 94320567.79566117,
     "against_single": 1.0,
-    "state": "at lift-off"
+    "state": "lift-off"
   },
   {
     "preload_n": 156.0,
@@ -127,7 +127,7 @@
     "single_stiffness_n_per_m": 149724568.5410704,
     "single_at_preload_n_per_m": 94320567.79566117,
     "against_single": 1.0000000000000002,
-    "state": "one slack, the other alone"
+    "state": "one only"
   },
   {
     "preload_n": 390.0,
@@ -140,7 +140,7 @@
     "single_stiffness_n_per_m": 0.0,
     "single_at_preload_n_per_m": 128012705.41588847,
     "against_single": null,
-    "state": "both carry it"
+    "state": "both"
   },
   {
     "preload_n": 390.0,
@@ -153,7 +153,7 @@
     "single_stiffness_n_per_m": 128012705.41588847,
     "single_at_preload_n_per_m": 128012705.41588847,
     "against_single": 1.9709093591383984,
-    "state": "both carry it"
+    "state": "both"
   },
   {
     "preload_n": 390.0,
@@ -166,7 +166,7 @@
     "single_stiffness_n_per_m": 161285902.2074693,
     "single_at_preload_n_per_m": 128012705.41588847,
     "against_single": 1.4772431323053912,
-    "state": "both carry it"
+    "state": "both"
   },
   {
     "preload_n": 390.0,
@@ -179,7 +179,7 @@
     "single_stiffness_n_per_m": 181037304.15522125,
     "single_at_preload_n_per_m": 128012705.41588847,
     "against_single": 1.0,
-    "state": "at lift-off"
+    "state": "lift-off"
   },
   {
     "preload_n": 390.0,
@@ -192,6 +192,6 @@
     "single_stiffness_n_per_m": 203207503.24247658,
     "single_at_preload_n_per_m": 128012705.41588847,
     "against_single": 1.0000000000000002,
-    "state": "one slack, the other alone"
+    "state": "one only"
   }
 ]

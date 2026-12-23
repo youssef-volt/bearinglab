@@ -401,11 +401,11 @@ def preload_table(name: str = "6205", fractions=PRELOAD_FRACTIONS,
                 x = min(x, 1.0)
                 k_pair = 1.5 * f0 / d0 * ((1.0 + x) ** 0.5 + (1.0 - x) ** 0.5)
                 slack = f0 * (1.0 - x) ** 1.5
-                state = "both carry it" if r < LIFT_OFF_RATIO else "at lift-off"
+                state = "both" if r < LIFT_OFF_RATIO else "lift-off"
             else:
                 k_pair = 1.5 * f0 / d0 * (1.0 + x) ** 0.5
                 slack = 0.0
-                state = "one slack, the other alone"
+                state = "one only"
             k_single = k0 * r ** (1.0 / 3.0)
             rows.append({"preload_n": f0, "preload_fraction": frac, "ratio": r, "load_n": fa,
                          "offset": x, "slack_n": slack, "pair_stiffness_n_per_m": k_pair,
@@ -449,8 +449,9 @@ def preload_markdown(rows, name: str = "6205") -> str:
            lift["against_single"], far["ratio"]), width=92))
     out.append("")
     out.append(textwrap.fill(
-        "Every preload in the table gives the same shape, because the model is scale-free in "
-        "``Fa / F0``: the preload sets the newton value of the stiffness and nothing else. That is "
+        "Every preload in the table gives the same shape, because the model is scale-free in the "
+        "external load over the preload: the preload sets the newton value of the stiffness and "
+        "nothing else. That is "
         "checked rather than asserted - the ratio column has to agree across the three preloads.", width=92))
     return "\n".join(out)
 
