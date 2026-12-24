@@ -315,6 +315,58 @@ Both `e` and `Y` are supplied from the catalogue, which is the same limitation t
 carries, and the rule is a step rather than a curve - at the crossing the equivalent load jumps, which
 is why the table says which side of it each row is on.
 
+## Where the rotor actually is, which the critical-speed table assumes it is in the middle
+
+The Limits say what the critical-speed entry still lacks: "the distribution itself (one equivalent
+mass is not a mode shape), any overhung rotor, and the gyroscopics". The overhung rotor is the one of
+those that needs no new constant - the same shaft, the same bearing span, the rotor somewhere other
+than the middle - and it is the arrangement most small machines actually have. Two standard beam
+results cover it: between the bearings a load at `a` from one and `b` from the other deflects the shaft
+by `F a^2 b^2 / (3 E I L)`, so the stiffness is `3 E I L / (a^2 b^2)`, and beyond the bearing an
+overhang `c` deflects by `F c^2 (L + c) / (3 E I L)`.
+
+```bash
+python3 -c "from bearinglab import bearing as B; print(B.rotor_position_markdown(B.rotor_position_rows()))"
+```
+```
+<!-- rotor_position:start -->
+| the rotor is | from the left bearing | the shaft's stiffness there | the critical speed | with the shaft's own mass | of the mid-span stiffness |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| between the bearings | 50 mm | 23.19 MN/m | 32519 rpm | 28735 rpm | 3.24 |
+| between the bearings | 100 mm | 9.06 MN/m | 20325 rpm | 17959 rpm | 1.27 |
+| between the bearings | 150 mm | 7.16 MN/m | 18066 rpm | 15964 rpm | 1.00 |
+| between the bearings | 200 mm | 9.06 MN/m | 20325 rpm | 17959 rpm | 1.27 |
+| between the bearings | 250 mm | 23.19 MN/m | 32519 rpm | 28735 rpm | 3.24 |
+| overhung 25 mm | 325 mm | 17.84 MN/m | 28521 rpm | 25202 rpm | 2.49 |
+| overhung 50 mm | 350 mm | 4.14 MN/m | 13742 rpm | 12143 rpm | 0.58 |
+| overhung 100 mm | 400 mm | 0.91 MN/m | 6427 rpm | 5679 rpm | 0.13 |
+| overhung 200 mm | 500 mm | 0.18 MN/m | 2874 rpm | 2540 rpm | 0.03 |
+
+The mid-span row is the control and it reproduces the table above: 7.16 MN/m and 18066 rpm,
+which is what ``48 E I / L^3`` and ``sqrt(k/m)`` give. Every other row is the same shaft
+with the same rotor somewhere else, and the range is wide: the rotor is 3.24 times as stiff
+a spring 50 mm from a bearing and 3.24 times as stiff 250 mm from it, both between the
+bearings, because the stiffness goes as ``1 / (a^2 b^2)`` and that is smallest in the
+middle. Overhung, it is another thing: 200 mm past the bearing leaves 0.03 times the mid-
+span stiffness and 2874 rpm against the mid-span's 18066, so a critical speed quoted for a
+rotor at mid-span is the lowest the supported arrangement can do and not a number for the
+machine. The shaft's own mass column is the same comparison with Rayleigh's share in it,
+which for an off-centre or an overhung rotor is an approximation of the wrong deflection
+curve - it is 12% of the answer here, which is why the column is printed rather than folded
+in.
+<!-- rotor_position:end -->
+```
+
+The mid-span row is the control: it reproduces `48 E I / L^3` and the critical speed the table above
+quotes, to the last digit. What the rest of the table says is that the published number is the lowest
+the supported arrangement can do and not a number for a machine - the rotor is 3.2 times as stiff a
+spring a fifth of the way along the span, because the stiffness goes as `1 / (a^2 b^2)` and that is
+smallest in the middle - and that overhung it stops being the same question at all: 25 mm past the
+bearing is 2.5 times the mid-span stiffness and 200 mm is 0.03 of it, 2874 rpm against 18066. The
+shaft's own mass is carried in its own column rather than folded in, because Rayleigh's 17/35 is the
+share for a load at mid-span and an overhung or off-centre rotor is a different deflection curve: it
+takes 12% off the mid-span number and it is an approximation in every other row.
+
 ## Limits
 
 - **A model, not a machine.** No bearing was run and nothing was measured. The ratings are SKF's
@@ -344,9 +396,13 @@ is why the table says which side of it each row is on.
   estimate and not a rotor-dynamic analysis. The shaft's own mass is in now
   (`shaft_stiffness_n_per_m`, `rayleigh_equivalent_mass_kg`, the section above), as Rayleigh's single
   equivalent mass - 17/35 of the shaft's, which is what the deflection curve integrates to: a 300 mm
-  shaft at 25 mm takes 5% off the critical speed and 600 mm takes 10%. What is still absent is the
-  distribution itself (one equivalent mass is not a mode shape), any overhung rotor, and the
-  gyroscopics.
+  shaft at 25 mm takes 5% off the critical speed and 600 mm takes 10%. An overhung rotor is in now
+  (`rotor_position_rows`, the section below): the rotor's position sets the stiffness as
+  `3 E I L / (a^2 b^2)` between the bearings, so mid-span is the softest supported position and the
+  published number is the lowest the supported arrangement can do - a rotor a fifth of the way along
+  is 3.2 times as stiff a spring - and past the bearing it falls away fast, 25 mm of overhang at 2.5
+  times the mid-span stiffness and 200 mm at 0.03 of it, 2874 rpm against 18066. What is still absent
+  is the distribution itself (one equivalent mass is not a mode shape) and the gyroscopics.
 - **No lubrication, no temperature, no mounting.** The DN limit is quoted as `bore x rpm` against the
   classes of lubrication it is usually compared with; the film thickness, the viscosity at
   temperature, and the fits are not modelled.

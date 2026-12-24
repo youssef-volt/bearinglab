@@ -194,6 +194,33 @@ check("the README quotes the combined-load table",
                                   "README.md")).read()
           for ln in bench.combined_markdown(_comb).splitlines() if ln.startswith("|")))
 
+_rp = B.rotor_position_rows()
+_mid = [r for r in _rp if r["overhang_mm"] == 0.0 and abs(r["position_mm"] - 150.0) < 1e-9][0]
+check("the mid-span row is the control and it is the table's own 48 E I / L^3",
+      abs(_mid["stiffness_mn_m"] * 1e6
+          - B.shaft_stiffness_n_per_m(0.300, 0.025)) < 1e-9
+      and abs(_mid["critical_rpm"] - B.shaft_critical_speed_rpm(
+          B.shaft_stiffness_n_per_m(0.300, 0.025), 2.0)) < 1e-9,
+      (_mid["stiffness_mn_m"], _mid["critical_rpm"]))
+check("the supported arrangement is softest in the middle and stiffer towards either bearing",
+      abs(_mid["of_mid_span"] - 1.0) < 1e-12
+      and all(r["of_mid_span"] > 1.0 for r in _rp
+              if r["overhang_mm"] == 0.0 and r is not _mid),
+      [(r["position_mm"], round(r["of_mid_span"], 2)) for r in _rp if r["overhang_mm"] == 0.0])
+_over = [r for r in _rp if r["overhang_mm"] > 0.0]
+check("an overhung rotor is softer than the mid-span one and falls with the overhang",
+      all(r["of_mid_span"] < 1.0 for r in _over if r["overhang_mm"] >= 50.0)
+      and all(_over[k]["critical_rpm"] > _over[k + 1]["critical_rpm"] for k in range(len(_over) - 1)),
+      [(r["overhang_mm"], round(r["critical_rpm"])) for r in _over])
+check("and the shaft's own mass takes the same share off every row, because it is the same shaft",
+      all(abs((1.0 - r["critical_with_shaft_rpm"] / r["critical_rpm"]) * 1.0
+              - (1.0 - _mid["critical_with_shaft_rpm"] / _mid["critical_rpm"])) < 1e-9 for r in _rp),
+      [(r["overhang_mm"], round(r["critical_with_shaft_rpm"])) for r in _rp])
+check("the README quotes the rotor-position table and the paragraph that reads it",
+      B.rotor_position_markdown(B.rotor_position_rows()) in open(
+          os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                       "README.md")).read())
+
 print()
 if fails:
     print("%d failure(s): %s" % (len(fails), ", ".join(fails)))

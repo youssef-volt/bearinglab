@@ -207,6 +207,102 @@ def shaft_mass_critical_rpm(stiffness_n_per_m: float, mass_kg: float, shaft_mass
         stiffness_n_per_m, rayleigh_equivalent_mass_kg(mass_kg, shaft_mass_kg, factor))
 
 
+#: where the rotor sits along the span, mm from the left bearing: between the bearings, then overhung
+ROTOR_POSITIONS_MM = (50.0, 100.0, 150.0, 200.0, 250.0)
+ROTOR_OVERHANGS_MM = (25.0, 50.0, 100.0, 200.0)
+
+
+def rotor_position_stiffness_n_per_m(span_m: float, position_m: float, diameter_m: float,
+                                     e_pa: float = E_STEEL_PA) -> float:
+    """The shaft's stiffness under a load at a position, on two simple supports.
+
+    Two standard beam results, and the branch is the whole of the physics. Between the bearings, a
+    load at ``a`` from one and ``b`` from the other deflects the shaft by ``F a^2 b^2 / (3 E I L)``, so
+    the stiffness is ``3 E I L / (a^2 b^2)`` - and at mid-span that is ``48 E I / L^3``, the number the
+    critical-speed table quotes. Beyond the bearing, an overhang ``c`` deflects by
+    ``F c^2 (L + c) / (3 E I L)``, so the stiffness is ``3 E I L / (c^2 (L + c))``: it falls as the
+    square of the overhang and then some, which is why an overhung rotor is the arrangement a lumped
+    mid-span model is least entitled to speak about.
+    """
+    if span_m <= 0.0 or position_m <= 0.0:
+        raise ValueError("a span and a position are positive")
+    i = shaft_second_moment_m4(diameter_m)
+    if position_m <= span_m:
+        b = span_m - position_m
+        return 3.0 * e_pa * i * span_m / (position_m ** 2 * b ** 2)
+    overhang = position_m - span_m
+    return 3.0 * e_pa * i * span_m / (overhang ** 2 * (span_m + overhang))
+
+
+def rotor_position_rows(span_m: float = 0.300, diameter_m: float = 0.025, mass_kg: float = 2.0,
+                        positions_mm=ROTOR_POSITIONS_MM, overhangs_mm=ROTOR_OVERHANGS_MM) -> list:
+    """The critical speed wherever the rotor actually is, which the Limits say is not modelled.
+
+    The Limits say what the critical-speed entry still lacks: "the distribution itself (one equivalent
+    mass is not a mode shape), any overhung rotor, and the gyroscopics". The overhung rotor is the one
+    of those that needs no new constant - it is the same shaft and the same bearing span with the load
+    somewhere other than the middle - and it is the arrangement most small machines actually have.
+
+    The mid-span row is the control: it has to reproduce ``shaft_stiffness_n_per_m`` and the published
+    critical speed to the last digit, because that is the number the table above quotes and the whole
+    section is about where it stops applying.
+    """
+    shaft_mass = shaft_mass_kg(span_m, diameter_m)
+    mid = shaft_stiffness_n_per_m(span_m, diameter_m)
+    rows = []
+    for overhang, position in ([(0.0, p / 1000.0) for p in positions_mm]
+                               + [(o, span_m + o / 1000.0) for o in overhangs_mm]):
+        if True:
+            k = rotor_position_stiffness_n_per_m(span_m, position, diameter_m)
+            rows.append({
+                "overhang_mm": overhang, "position_mm": 1000.0 * position,
+                "stiffness_mn_m": k / 1e6,
+                "critical_rpm": shaft_critical_speed_rpm(k, mass_kg),
+                "critical_with_shaft_rpm": shaft_mass_critical_rpm(k, mass_kg, shaft_mass),
+                "of_mid_span": k / mid, "shaft_mass_kg": shaft_mass,
+                "span_mm": 1000.0 * span_m})
+    return rows
+
+
+def rotor_position_table(rows) -> str:
+    """The table on its own, for the page."""
+    return "\n".join([ln for ln in rotor_position_markdown(rows).splitlines() if ln.startswith("|")])
+
+
+def rotor_position_markdown(rows) -> str:
+    import textwrap
+    out = ["| the rotor is | from the left bearing | the shaft's stiffness there "
+           "| the critical speed | with the shaft's own mass | of the mid-span stiffness |",
+           "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        where = "between the bearings" if r["overhang_mm"] == 0.0 else "overhung %.0f mm" % r["overhang_mm"]
+        out.append("| %s | %.0f mm | %.2f MN/m | %.0f rpm | %.0f rpm | %.2f |" % (
+            where, r["position_mm"], r["stiffness_mn_m"], r["critical_rpm"],
+            r["critical_with_shaft_rpm"], r["of_mid_span"]))
+    out.append("")
+    mid_row = [r for r in rows if abs(r["position_mm"] - 150.0) < 1e-9 and r["overhang_mm"] == 0.0][0]
+    near = min((r for r in rows if r["overhang_mm"] == 0.0), key=lambda r: r["position_mm"])
+    far = max((r for r in rows if r["overhang_mm"] == 0.0), key=lambda r: r["position_mm"])
+    over = max(rows, key=lambda r: r["overhang_mm"])
+    out.append(textwrap.fill(
+        "The mid-span row is the control and it reproduces the table above: %.2f MN/m and %.0f rpm, "
+        "which is what ``48 E I / L^3`` and ``sqrt(k/m)`` give. Every other row is the same shaft with "
+        "the same rotor somewhere else, and the range is wide: the rotor is %.2f times as stiff a "
+        "spring %.0f mm from a bearing and %.2f times as stiff %.0f mm from it, both between the "
+        "bearings, because the stiffness goes as ``1 / (a^2 b^2)`` and that is smallest in the middle. "
+        "Overhung, it is another thing: %.0f mm past the bearing leaves %.2f times the mid-span "
+        "stiffness and %.0f rpm against the mid-span's %.0f, so a critical speed quoted for a rotor at "
+        "mid-span is the lowest the supported arrangement can do and not a number for the machine. The "
+        "shaft's own mass column is the same comparison with Rayleigh's share in it, which for an "
+        "off-centre or an overhung rotor is an approximation of the wrong deflection curve - it is "
+        "%.0f%% of the answer here, which is why the column is printed rather than folded in."
+        % (mid_row["stiffness_mn_m"], mid_row["critical_rpm"], near["of_mid_span"],
+           near["position_mm"], far["of_mid_span"], far["position_mm"], over["overhang_mm"],
+           over["of_mid_span"], over["critical_rpm"], mid_row["critical_rpm"],
+           100.0 * (1.0 - mid_row["critical_with_shaft_rpm"] / mid_row["critical_rpm"])), width=92))
+    return "\n".join(out)
+
+
 def shaft_critical_speed_rpm(stiffness_n_per_m: float, mass_kg: float) -> float:
     """The first critical speed of a mass on that stiffness, rpm: ``sqrt(k/m) / 2 pi * 60``."""
     if mass_kg <= 0.0:

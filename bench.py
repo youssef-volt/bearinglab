@@ -517,6 +517,8 @@ SECTIONS = (
     ("dn", lambda: dn_table(), dn_markdown, "dn.json"),
     ("preload", lambda: preload_table(), preload_markdown, "preload.json"),
     ("combined", lambda: combined_table(), combined_markdown, "combined.json"),
+    ("rotor_position", B.rotor_position_rows, B.rotor_position_markdown,
+     "rotor_position.json"),
 )
 
 
@@ -563,6 +565,7 @@ TITLES = {
     "dn": "The DN limit, which is what a limiting speed really is",
     "preload": "A preloaded pair, which is the difference between two bearings",
     "combined": "A radial load with a thrust load beside it",
+    "rotor_position": "Where the rotor actually is",
 }
 
 

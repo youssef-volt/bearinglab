@@ -1,0 +1,92 @@
+[
+  {
+    "overhang_mm": 0.0,
+    "position_mm": 50.0,
+    "stiffness_mn_m": 23.19378951283089,
+    "critical_rpm": 32519.378729706234,
+    "critical_with_shaft_rpm": 28734.982869628544,
+    "of_mid_span": 3.2399999999999984,
+    "shaft_mass_kg": 1.1560079217506194,
+    "span_mm": 300.0
+  },
+  {
+    "overhang_mm": 0.0,
+    "position_mm": 100.0,
+    "stiffness_mn_m": 9.060074028449568,
+    "critical_rpm": 20324.611706066396,
+    "critical_with_shaft_rpm": 17959.364293517843,
+    "of_mid_span": 1.2656249999999998,
+    "shaft_mass_kg": 1.1560079217506194,
+    "span_mm": 300.0
+  },
+  {
+    "overhang_mm": 0.0,
+    "position_mm": 150.0,
+    "stiffness_mn_m": 7.158577010132993,
+    "critical_rpm": 18066.321516503467,
+    "critical_with_shaft_rpm": 15963.87937201586,
+    "of_mid_span": 0.9999999999999999,
+    "shaft_mass_kg": 1.1560079217506194,
+    "span_mm": 300.0
+  },
+  {
+    "overhang_mm": 0.0,
+    "position_mm": 200.0,
+    "stiffness_mn_m": 9.060074028449572,
+    "critical_rpm": 20324.6117060664,
+    "critical_with_shaft_rpm": 17959.364293517843,
+    "of_mid_span": 1.2656250000000002,
+    "shaft_mass_kg": 1.1560079217506194,
+    "span_mm": 300.0
+  },
+  {
+    "overhang_mm": 0.0,
+    "position_mm": 250.0,
+    "stiffness_mn_m": 23.19378951283091,
+    "critical_rpm": 32519.378729706244,
+    "critical_with_shaft_rpm": 28734.982869628555,
+    "of_mid_span": 3.240000000000001,
+    "shaft_mass_kg": 1.1560079217506194,
+    "span_mm": 300.0
+  },
+  {
+    "overhang_mm": 25.0,
+    "position_mm": 325.0,
+    "stiffness_mn_m": 17.84137654833143,
+    "critical_rpm": 28521.38189777126,
+    "critical_with_shaft_rpm": 25202.247160457802,
+    "of_mid_span": 2.4923076923076875,
+    "shaft_mass_kg": 1.1560079217506194,
+    "span_mm": 300.0
+  },
+  {
+    "overhang_mm": 50.0,
+    "position_mm": 350.0,
+    "stiffness_mn_m": 4.141748127291234,
+    "critical_rpm": 13741.94564726963,
+    "critical_with_shaft_rpm": 12142.746515908804,
+    "of_mid_span": 0.5785714285714288,
+    "shaft_mass_kg": 1.1560079217506194,
+    "span_mm": 300.0
+  },
+  {
+    "overhang_mm": 100.0,
+    "position_mm": 400.0,
+    "stiffness_mn_m": 0.9060074028449563,
+    "critical_rpm": 6427.206554969047,
+    "critical_with_shaft_rpm": 5679.249649621712,
+    "of_mid_span": 0.12656249999999988,
+    "shaft_mass_kg": 1.1560079217506194,
+    "span_mm": 300.0
+  },
+  {
+    "overhang_mm": 200.0,
+    "position_mm": 500.0,
+    "stiffness_mn_m": 0.18120148056899132,
+    "critical_rpm": 2874.3341524686066,
+    "critical_with_shaft_rpm": 2539.8376555492027,
+    "of_mid_span": 0.025312499999999988,
+    "shaft_mass_kg": 1.1560079217506194,
+    "span_mm": 300.0
+  }
+]
