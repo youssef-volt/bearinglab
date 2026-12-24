@@ -519,6 +519,7 @@ SECTIONS = (
     ("combined", lambda: combined_table(), combined_markdown, "combined.json"),
     ("rotor_position", B.rotor_position_rows, B.rotor_position_markdown,
      "rotor_position.json"),
+    ("whirl", B.whirl_rows, B.whirl_markdown, "whirl.json"),
 )
 
 
@@ -566,6 +567,7 @@ TITLES = {
     "preload": "A preloaded pair, which is the difference between two bearings",
     "combined": "A radial load with a thrust load beside it",
     "rotor_position": "Where the rotor actually is",
+    "whirl": "The gyroscopics, which the lumped model leaves out",
 }
 
 

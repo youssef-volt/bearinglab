@@ -367,6 +367,46 @@ shaft's own mass is carried in its own column rather than folded in, because Ray
 share for a load at mid-span and an overhung or off-centre rotor is a different deflection curve: it
 takes 12% off the mid-span number and it is an approximation in every other row.
 
+## The gyroscopics, which the lumped model leaves out
+
+The Limits name two things the critical speed above leaves out: the mode shape, and the gyroscopics.
+The second is one number and it is worth pricing, because a spinning disc resists being tilted and
+that turns a single critical speed into two.
+
+For a rigid disc on a spring the whirl equation is ``(k - m w^2)^2 = (w W I_p)^2``, with ``w`` the
+whirl and ``W`` the spin, so ``m w^2 -+ w W I_p - k = 0``. At synchronism, ``w = W``, it collapses to
+``W^2 (m -+ I_p) = k``: the forward critical is raised by the disc's polar inertia and the backward
+one lowered by the same amount. Everything is in the ratio ``I_p / m``, which for a thin disc is
+``R^2 / 2`` and nothing else - the disc's thickness does not enter, only how big it is for its mass.
+
+```sh
+python3 -c "from bearinglab import bearing as B; print(B.whirl_markdown(B.whirl_rows()))"
+```
+
+<!-- whirl:start -->
+| rotor radius, mm | I_p, kg m2 | I_p / m, m2 | the critical without it, rpm | forward whirl, rpm | backward whirl, rpm | the split |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 20 | 4.0e-04 | 0.0002 | 18066 | 18068 | 18065 | 0.02% |
+| 50 | 2.5e-03 | 0.0013 | 18066 | 18078 | 18055 | 0.13% |
+| 100 | 1.0e-02 | 0.0050 | 18066 | 18112 | 18021 | 0.50% |
+| 200 | 4.0e-02 | 0.0200 | 18066 | 18250 | 17888 | 2.00% |
+
+The split is the whole answer. A 50 mm rotor moves the critical by 11 rpm up and 11 down -
+0.13% of it - so the single critical speed the table above publishes is the number to use
+and the gyroscopics are not what limits this model. At 200 mm the split is 2.0%, and
+reaching 10% would take a rotor of about 436 mm at this mass. The forward critical is the
+one a run-up passes through; the backward one is a whirl the rotor can be pushed into rather
+than a synchronous speed, which is why a split this small is worth stating and not worth
+modelling further.
+<!-- whirl:end -->
+```
+
+The controls are in the arithmetic rather than the table: with ``I_p = 0`` both roots collapse to
+``sqrt(k/m)``, which is the published critical speed exactly, and ``1/W_f^2 + 1/W_b^2 = 2 m / k``
+holds for every row. The second is the one worth keeping, because it is what makes the split a
+property of the inertia and not of a fit.
+
+
 ## Limits
 
 - **A model, not a machine.** No bearing was run and nothing was measured. The ratings are SKF's
@@ -402,7 +442,10 @@ takes 12% off the mid-span number and it is an approximation in every other row.
   published number is the lowest the supported arrangement can do - a rotor a fifth of the way along
   is 3.2 times as stiff a spring - and past the bearing it falls away fast, 25 mm of overhang at 2.5
   times the mid-span stiffness and 200 mm at 0.03 of it, 2874 rpm against 18066. What is still absent
-  is the distribution itself (one equivalent mass is not a mode shape) and the gyroscopics.
+  is the distribution itself (one equivalent mass is not a mode shape). The gyroscopics are in now
+  (`whirl_rows`, the section below): the disc's polar inertia splits the critical into a forward and a
+  backward whirl, and on this shaft a 50 mm rotor moves it by 0.13% either way, so the published
+  number stands and it would take a 436 mm rotor at this mass to reach a 10% split.
 - **No lubrication, no temperature, no mounting.** The DN limit is quoted as `bore x rpm` against the
   classes of lubrication it is usually compared with; the film thickness, the viscosity at
   temperature, and the fits are not modelled.

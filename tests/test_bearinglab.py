@@ -3,6 +3,7 @@
 Every number the README prints is compared against the code that produces it, and the closed forms
 are checked against the definitions they come from rather than against a remembered value.
 """
+import math
 import os
 import sys
 
@@ -218,6 +219,31 @@ check("and the shaft's own mass takes the same share off every row, because it i
       [(r["overhang_mm"], round(r["critical_with_shaft_rpm"])) for r in _rp])
 check("the README quotes the rotor-position table and the paragraph that reads it",
       B.rotor_position_markdown(B.rotor_position_rows()) in open(
+          os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                       "README.md")).read())
+
+# --- the gyroscopics -------------------------------------------------------------------
+_w = B.whirl_rows()
+_k = B.shaft_stiffness_n_per_m(0.300, 0.025)
+_m = 2.0
+_f0, _b0 = B.synchronous_whirl_rpm(_k, _m, 0.0)
+check("no polar inertia is the published critical speed, on both roots",
+      abs(_f0 - B.shaft_critical_speed_rpm(_k, _m)) < 1e-12
+      and abs(_b0 - _f0) < 1e-12, (_f0, _b0))
+check("the two whirls satisfy 1/Wf^2 + 1/Wb^2 = 2m/k in every row",
+      all(abs((60.0 / (2.0 * math.pi)) ** 2 * (1.0 / r["forward_rpm"] ** 2
+                                                + 1.0 / r["backward_rpm"] ** 2)
+              - 2.0 * _m / _k) < 1e-12 for r in _w),
+      [(r["radius_mm"], r["forward_rpm"]) for r in _w])
+check("a polar inertia equal to the mass leaves no forward synchronous critical at all",
+      B.synchronous_whirl_rpm(_k, _m, _m)[0] == float("inf"))
+check("the split grows with the rotor and is symmetric about the published number",
+      all(b["split_pct"] > a["split_pct"] for a, b in zip(_w, _w[1:]))
+      and all(abs((r["forward_rpm"] - r["critical_rpm"]) - (r["critical_rpm"] - r["backward_rpm"]))
+              / r["critical_rpm"] < 0.02 for r in _w),
+      [(r["radius_mm"], r["split_pct"]) for r in _w])
+check("the README quotes the whirl table and the paragraph that reads it",
+      B.whirl_markdown(_w) in open(
           os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                        "README.md")).read())
 

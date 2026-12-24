@@ -357,3 +357,90 @@ def combined_load_n(fr_n: float, fa_n: float, c0_n: float, table=DEEP_GROOVE_FAC
     if fa_n / fr_n <= e:
         return fr_n, e, y, "radial only"
     return 0.56 * fr_n + y * fa_n, e, y, "0.56 Fr + Y Fa"
+
+
+#: the rotor as a disc, radii in m: the gyroscopic term is set by I_p/m = R^2/2, so the only thing
+#: that decides whether it matters is how big the rotor is for its mass
+WHIRL_RADII_M = (0.02, 0.05, 0.10, 0.20)
+
+
+def disc_inertias_kg_m2(mass_kg: float, radius_m: float) -> tuple:
+    """A thin disc's polar and transverse inertia, ``(I_p, I_t)``, kg m2.
+
+    ``I_p = m R^2 / 2`` about the spin axis and ``I_t = m R^2 / 4`` about a diameter, so ``I_p = 2 I_t``
+    for any thin disc and the ratio that appears in the whirl equation is ``I_p / m = R^2 / 2``.
+    """
+    if mass_kg <= 0.0 or radius_m <= 0.0:
+        raise ValueError("a mass and a radius are positive")
+    return 0.5 * mass_kg * radius_m ** 2, 0.25 * mass_kg * radius_m ** 2
+
+
+def synchronous_whirl_rpm(stiffness_n_per_m: float, mass_kg: float,
+                          polar_inertia_kg_m2: float) -> tuple:
+    """The two synchronous critical speeds a spinning disc puts on one spring, rpm: (forward, backward).
+
+    A disc that is spinning resists being tilted, and that resistance turns the single critical speed
+    into two. Writing the whirl frequency ``w`` against the spin ``W`` for a rigid disc on a spring
+    ``k`` gives ``(k - m w^2)^2 = (w W I_p)^2``, so ``m w^2 -+ w W I_p - k = 0`` and the two roots are
+    the forward and backward whirl. At synchronism ``w = W`` it collapses to ``W^2 (m -+ I_p) = k``,
+    which is what this returns: the forward critical is raised by the disc's polar inertia and the
+    backward one lowered by the same amount, and when ``I_p`` reaches ``m`` there is no forward
+    synchronous critical at all - the rotor passes through on the way up.
+    """
+    if mass_kg <= 0.0 or stiffness_n_per_m <= 0.0 or polar_inertia_kg_m2 < 0.0:
+        raise ValueError("a positive mass and stiffness, a non-negative inertia")
+    ratio = polar_inertia_kg_m2 / mass_kg
+    forward = float("inf") if ratio >= 1.0 else math.sqrt(stiffness_n_per_m / mass_kg / (1.0 - ratio))
+    backward = math.sqrt(stiffness_n_per_m / mass_kg / (1.0 + ratio))
+    return 60.0 * forward / (2.0 * math.pi), 60.0 * backward / (2.0 * math.pi)
+
+
+def whirl_rows(span_m: float = 0.300, diameter_m: float = 0.025, mass_kg: float = 2.0,
+               radii_m=WHIRL_RADII_M) -> list:
+    """What the gyroscopic term does to this shaft's critical speed, for a rotor of each size.
+
+    The Limits name the gyroscopics as one of the two things the lumped critical speed leaves out. This
+    prices them for a disc: the split is set by ``I_p/m = R^2/2`` and nothing else, so the table is the
+    answer to "does it matter on this machine" rather than a rotor-dynamic analysis.
+    """
+    k = shaft_stiffness_n_per_m(span_m, diameter_m)
+    base = shaft_critical_speed_rpm(k, mass_kg)
+    rows = []
+    for radius in radii_m:
+        ip, it = disc_inertias_kg_m2(mass_kg, radius)
+        fwd, bwd = synchronous_whirl_rpm(k, mass_kg, ip)
+        rows.append({"radius_mm": 1000.0 * radius, "polar_kg_m2": ip, "transverse_kg_m2": it,
+                     "ratio": ip / mass_kg, "critical_rpm": base,
+                     "forward_rpm": fwd, "backward_rpm": bwd,
+                     "split_pct": 100.0 * (fwd - bwd) / base})
+    return rows
+
+
+def whirl_markdown(rows) -> str:
+    import textwrap
+    out = ["| rotor radius, mm | I_p, kg m2 | I_p / m, m2 | the critical without it, rpm | forward whirl, rpm | backward whirl, rpm | the split |",
+           "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.0f | %.1e | %.4f | %.0f | %.0f | %.0f | %.2f%% |" % (
+            r["radius_mm"], r["polar_kg_m2"], r["ratio"], r["critical_rpm"],
+            r["forward_rpm"], r["backward_rpm"], r["split_pct"]))
+    out.append("")
+    by_radius = {r["radius_mm"]: r for r in rows}
+    mid = by_radius.get(50.0, rows[len(rows) // 2])
+    last = rows[-1]
+    #: the I_p/m that makes the forward and backward criticals differ by a tenth, and the rotor that
+    #: reaches it at this mass: sqrt((1+r)/(1-r)) = 1.1 gives r = 0.095 and R = sqrt(2 r)
+    ten_pct_ratio = (1.1 ** 2 - 1.0) / (1.1 ** 2 + 1.0)
+    ten_pct_radius_mm = 1000.0 * math.sqrt(2.0 * ten_pct_ratio)
+    out.append(textwrap.fill(
+        "The split is the whole answer. A %.0f mm rotor moves the critical by %.0f rpm up and %.0f "
+        "down - %.2f%% of it - so the single critical speed the table above publishes is the number to "
+        "use and the gyroscopics are not what limits this model. At %.0f mm the split is %.1f%%, and "
+        "reaching 10%% would take a rotor of about %.0f mm at this mass. The forward critical is the "
+        "one a run-up passes through; the backward one is a whirl the rotor can be pushed into rather "
+        "than a synchronous speed, which is why a split this small is worth stating and not worth "
+        "modelling further." % (
+            mid["radius_mm"], mid["forward_rpm"] - mid["critical_rpm"],
+            mid["critical_rpm"] - mid["backward_rpm"], mid["split_pct"],
+            last["radius_mm"], last["split_pct"], ten_pct_radius_mm), width=92))
+    return chr(10).join(out)
