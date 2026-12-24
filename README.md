@@ -407,6 +407,45 @@ holds for every row. The second is the one worth keeping, because it is what mak
 property of the inertia and not of a fit.
 
 
+## A second mode, which one equivalent mass cannot have
+
+The Limits end on the other half of the rotor-dynamic omission: one equivalent mass is not a mode
+shape. This is the smallest thing that is one - a two-mode Rayleigh-Ritz on the shaft's own first and
+third shapes, with the rotor at mid-span added to both masses and to their coupling, because
+``sin(3 pi / 2) = -1`` and the two shapes see the rotor with opposite signs. The generalised problem
+is 2x2 and symmetric, so the two frequencies are the roots of a quadratic and nothing is iterated.
+
+```sh
+python3 -c "from bearinglab import bearing as B; print(B.mode_markdown(B.mode_rows()))"
+```
+
+<!-- modes:start -->
+| rotor mass | first mode | second mode | the bare shaft's first | second over first |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.0 kg | 33852 rpm | 304667 rpm | 33852 rpm | 9.00 |
+| 0.5 kg | 24755 rpm | 252153 rpm | 33852 rpm | 10.19 |
+| 1.0 kg | 20437 rpm | 238957 rpm | 33852 rpm | 11.69 |
+| 2.0 kg | 15970 rpm | 229480 rpm | 33852 rpm | 14.37 |
+| 5.0 kg | 10843 rpm | 222337 rpm | 33852 rpm | 20.50 |
+
+The first row is the control and it is exact: with no rotor at all the two modes are the
+bare shaft's own, 33852 rpm and 304667 rpm, because two shapes do not couple through
+nothing. The bare shaft's second mode, 304667 rpm, is not in the table - a mass at mid-span
+sits on that mode's node and cannot excite it, so the second frequency here is the third
+mode pulled down rather than the second. Adding mass lowers both and separates them: at 5.0
+kg the first is 10843 rpm, 0.32 of the bare shaft's, and the two are 20.50 apart where the
+single-mass model has only one. The row at 2 kg is the other check, and it is the
+interesting one: its first mode is 15970 rpm against the 15964 rpm the 17/35 equivalent mass
+gives in the table above, a -0.04% agreement between two different approximations of the
+same omission - which is what makes the single-mass number trustworthy to that accuracy
+rather than merely stated.
+<!-- modes:end -->
+
+The second mode is the third mode pulled down, not the second, and that is a result rather than a
+choice: a mass at mid-span sits on the node of the shaft's even modes and cannot excite them. It is
+also why the ratio the table prints is a ratio to the third mode, and why a rotor with a mid-span
+bearing would need a different pair of shapes entirely.
+
 ## Limits
 
 - **A model, not a machine.** No bearing was run and nothing was measured. The ratings are SKF's
@@ -442,7 +481,11 @@ property of the inertia and not of a fit.
   published number is the lowest the supported arrangement can do - a rotor a fifth of the way along
   is 3.2 times as stiff a spring - and past the bearing it falls away fast, 25 mm of overhang at 2.5
   times the mid-span stiffness and 200 mm at 0.03 of it, 2874 rpm against 18066. What is still absent
-  is the distribution itself (one equivalent mass is not a mode shape). The gyroscopics are in now
+  is the distribution itself, and a second mode is in now (`mode_rows`, the section below): a two-mode
+  Rayleigh-Ritz on the first and third shapes puts the first mode at 15970 rpm on the 2 kg rotor,
+  within 0.04% of the 17/35 equivalent-mass number above, and gives the second mode the single-mass
+  model cannot have - 229480 rpm at that mass, 14.4 times the first, and 9.0 times it with no rotor at
+  all. The gyroscopics are in now
   (`whirl_rows`, the section below): the disc's polar inertia splits the critical into a forward and a
   backward whirl, and on this shaft a 50 mm rotor moves it by 0.13% either way, so the published
   number stands and it would take a 436 mm rotor at this mass to reach a 10% split.

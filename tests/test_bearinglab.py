@@ -247,6 +247,26 @@ check("the README quotes the whirl table and the paragraph that reads it",
           os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                        "README.md")).read())
 
+# --- the second mode ---------------------------------------------------------------------
+_md = B.mode_rows()
+check("with no rotor the two shapes return the bare shaft's own modes, exactly",
+      abs(_md[0]["first_rpm"] - B.bare_beam_rpm(0.300, 0.025, 1)) < 1e-9
+      and abs(_md[0]["second_rpm"] - B.bare_beam_rpm(0.300, 0.025, 3)) < 1e-9, _md[0])
+check("adding a rotor lowers both modes and separates them",
+      all(b["first_rpm"] < a["first_rpm"] and b["second_rpm"] < a["second_rpm"]
+          for a, b in zip(_md, _md[1:]))
+      and all(b["ratio"] > a["ratio"] for a, b in zip(_md, _md[1:])),
+      [(r["rotor_kg"], round(r["ratio"], 2)) for r in _md])
+_k = B.shaft_stiffness_n_per_m(0.300, 0.025)
+_sm = B.shaft_mass_kg(0.300, 0.025)
+check("the 2 kg first mode agrees with the 17/35 equivalent mass to a tenth of a per cent",
+      abs(B.shaft_mass_critical_rpm(_k, 2.0, _sm) / _md[3]["first_rpm"] - 1.0) < 1e-3,
+      (B.shaft_mass_critical_rpm(_k, 2.0, _sm), _md[3]["first_rpm"]))
+check("the README quotes the mode table and the paragraph that reads it",
+      B.mode_markdown(_md) in open(
+          os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                       "README.md")).read())
+
 print()
 if fails:
     print("%d failure(s): %s" % (len(fails), ", ".join(fails)))

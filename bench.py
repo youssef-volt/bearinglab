@@ -520,6 +520,7 @@ SECTIONS = (
     ("rotor_position", B.rotor_position_rows, B.rotor_position_markdown,
      "rotor_position.json"),
     ("whirl", B.whirl_rows, B.whirl_markdown, "whirl.json"),
+    ("modes", B.mode_rows, B.mode_markdown, "modes.json"),
 )
 
 
@@ -568,6 +569,7 @@ TITLES = {
     "combined": "A radial load with a thrust load beside it",
     "rotor_position": "Where the rotor actually is",
     "whirl": "The gyroscopics, which the lumped model leaves out",
+    "modes": "A second mode, which one equivalent mass cannot have",
 }
 
 

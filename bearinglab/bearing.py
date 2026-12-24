@@ -444,3 +444,112 @@ def whirl_markdown(rows) -> str:
             mid["critical_rpm"] - mid["backward_rpm"], mid["split_pct"],
             last["radius_mm"], last["split_pct"], ten_pct_radius_mm), width=92))
     return chr(10).join(out)
+
+
+#: the shapes a two-mode Rayleigh-Ritz keeps for a beam on simple supports: the first symmetric mode
+#: and the next one a central mass can reach. The even modes are not in it because a mass at mid-span
+#: sits on their node and cannot excite them - which is a result, not an omission, and the check says so
+RITZ_MODES = (1, 3)
+
+
+def _mode_terms(span_m: float, diameter_m: float, mode: int, rho_kg_m3: float = RHO_STEEL,
+                e_pa: float = E_STEEL_PA) -> tuple:
+    """The modal stiffness and mass of one bare-beam mode, ``(k_n, m_n)``, N/m and kg.
+
+    For ``sin(n pi x / L)`` on simple supports: ``k_n = E I (n pi / L)^4 L / 2`` and
+    ``m_n = rho A L / 2``, so the bare beam's own frequency is ``sqrt(k_n / m_n) = (n pi / L)^2
+    sqrt(E I / (rho A))``.
+    """
+    i_m4 = shaft_second_moment_m4(diameter_m)
+    area = math.pi * (0.5 * diameter_m) ** 2
+    length = span_m
+    k_n = e_pa * i_m4 * (mode * math.pi / length) ** 4 * length / 2.0
+    m_n = rho_kg_m3 * area * length / 2.0
+    return k_n, m_n
+
+
+def bare_beam_rpm(span_m: float, diameter_m: float, mode: int = 1) -> float:
+    """A bare simply-supported shaft's own mode, rpm - the limit the rotor mass is measured against."""
+    k_n, m_n = _mode_terms(span_m, diameter_m, mode)
+    return 60.0 * math.sqrt(k_n / m_n) / (2.0 * math.pi)
+
+
+def two_mode_rpm(span_m: float, diameter_m: float, rotor_kg: float) -> tuple:
+    """The first two frequencies of the shaft with a rotor at mid-span, rpm: ``(first, second)``.
+
+    A two-mode Rayleigh-Ritz on ``sin(pi x / L)`` and ``sin(3 pi x / L)``. The rotor at mid-span adds
+    ``M`` to both diagonal masses and ``-M`` to the coupling, because ``sin(3 pi / 2) = -1``: the two
+    shapes see the mass with opposite signs. The generalised problem is 2x2 and symmetric, so the two
+    frequencies are the roots of a quadratic and there is no iteration in it.
+
+    With ``M = 0`` the matrix is diagonal and the two roots are the bare beam's first and third modes
+    exactly - the even ones are absent because a mass at mid-span sits on their node.
+    """
+    k1, m1 = _mode_terms(span_m, diameter_m, RITZ_MODES[0])
+    k3, m3 = _mode_terms(span_m, diameter_m, RITZ_MODES[1])
+    if rotor_kg < 0.0:
+        raise ValueError("a rotor mass is not negative")
+    #: K = diag(k1, k3), M = [[m1 + M, -M], [-M, m3 + M]]
+    a, b, c = m1 + rotor_kg, -rotor_kg, m3 + rotor_kg
+    #: det(K - w^2 M) = 0 -> (k1 - w2 a)(k3 - w2 c) - w2^2 b^2 = 0
+    qa = a * c - b * b
+    qb = -(k1 * c + k3 * a)
+    qc = k1 * k3
+    disc = qb * qb - 4.0 * qa * qc
+    if disc < 0.0:
+        raise ValueError("the two-mode problem has no real roots here")
+    roots = [(-qb - math.sqrt(disc)) / (2.0 * qa), (-qb + math.sqrt(disc)) / (2.0 * qa)]
+    return tuple(60.0 * math.sqrt(max(w2, 0.0)) / (2.0 * math.pi) for w2 in roots)
+
+
+def mode_rows(span_m: float = 0.300, diameter_m: float = 0.025,
+              rotor_masses=(0.0, 0.5, 1.0, 2.0, 5.0)) -> list:
+    """The first two frequencies against the rotor's mass, with the bare beam's modes beside them.
+
+    The Limits say one equivalent mass is not a mode shape. This is the smallest thing that is one:
+    two shapes, a rotor that couples to both, and the second frequency the single-mass model cannot
+    have at all.
+    """
+    first_bare = bare_beam_rpm(span_m, diameter_m, 1)
+    third_bare = bare_beam_rpm(span_m, diameter_m, 3)
+    rows = []
+    for mass in rotor_masses:
+        first, second = two_mode_rpm(span_m, diameter_m, mass)
+        rows.append({"rotor_kg": mass, "first_rpm": first, "second_rpm": second,
+                     "bare_first_rpm": first_bare, "bare_third_rpm": third_bare,
+                     "first_over_bare": first / first_bare,
+                     "ratio": second / first if first > 0 else float("inf")})
+    return rows
+
+
+def mode_markdown(rows) -> str:
+    import textwrap
+    out = ["| rotor mass | first mode | second mode | the bare shaft's first | second over first |",
+           "| ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.1f kg | %.0f rpm | %.0f rpm | %.0f rpm | %.2f |" % (
+            r["rotor_kg"], r["first_rpm"], r["second_rpm"], r["bare_first_rpm"], r["ratio"]))
+    out.append("")
+    zero, heavy = rows[0], rows[-1]
+    #: the 17/35 equivalent mass in the table above, at the same rotor, is the second opinion on the
+    #: shaft's own mass - two approximations of one omission, and they should agree
+    k = shaft_stiffness_n_per_m(0.300, 0.025)
+    shaft_mass = shaft_mass_kg(0.300, 0.025)
+    two_kg = [r for r in rows if r["rotor_kg"] == 2.0]
+    rayleigh = shaft_mass_critical_rpm(k, 2.0, shaft_mass)
+    agreement = 100.0 * (rayleigh / two_kg[0]["first_rpm"] - 1.0) if two_kg else float("nan")
+    out.append(textwrap.fill(
+        "The first row is the control and it is exact: with no rotor at all the two modes are the bare "
+        "shaft's own, %.0f rpm and %.0f rpm, because two shapes do not couple through nothing. The "
+        "bare shaft's second mode, %.0f rpm, is not in the table - a mass at mid-span sits on that "
+        "mode's node and cannot excite it, so the second frequency here is the third mode pulled down "
+        "rather than the second. Adding mass lowers both and separates them: at %.1f kg the first is "
+        "%.0f rpm, %.2f of the bare shaft's, and the two are %.2f apart where the single-mass model has "
+        "only one. The row at 2 kg is the other check, and it is the interesting one: its first mode is "
+        "%.0f rpm against the %.0f rpm the 17/35 equivalent mass gives in the table above, a %.2f%% "
+        "agreement between two different approximations of the same omission - which is what makes the "
+        "single-mass number trustworthy to that accuracy rather than merely stated." % (
+            zero["first_rpm"], zero["second_rpm"], zero["bare_third_rpm"], heavy["rotor_kg"],
+            heavy["first_rpm"], heavy["first_over_bare"], heavy["ratio"],
+            two_kg[0]["first_rpm"] if two_kg else float("nan"), rayleigh, agreement), width=92))
+    return chr(10).join(out)
