@@ -267,6 +267,79 @@ check("the README quotes the mode table and the paragraph that reads it",
           os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                        "README.md")).read())
 
+# --- the fit -----------------------------------------------------------------------------
+_f = B.fit_rows()
+check("the reduction factor is Poisson's ratio for an infinitely thick ring and one for a thin one",
+      abs(B.ring_reduction_factor(1.0, 1e4) - B.NU_STEEL) < 1e-3
+      and abs(B.ring_reduction_factor(1.0, 1.001) - 1.0) < 2e-3,
+      (B.ring_reduction_factor(1.0, 1e4), B.ring_reduction_factor(1.0, 1.001)))
+_sizes = (("6203", 17.0, 40.0, 6.35), ("6205", 25.0, 52.0, 7.94), ("6208", 40.0, 80.0, 12.70))
+_fac = {n: B.ring_reduction_factor(0.5 * d * 1e-3,
+                                   0.5 * B.inner_raceway_diameter_m(d * 1e-3, o * 1e-3, bl * 1e-3))
+        for n, d, o, bl in _sizes}
+check("every bearing's factor sits between those two limits, and a thinner ring for its bore is nearer one",
+      all(B.NU_STEEL < v < 1.0 for v in _fac.values())
+      and _fac["6203"] < _fac["6205"] < _fac["6208"],
+      {k: round(v, 4) for k, v in _fac.items()})
+check("the raceway the wall is measured to lies between the bore and the outside diameter",
+      all(d < B.inner_raceway_diameter_m(d * 1e-3, o * 1e-3, bl * 1e-3) * 1e3 < o
+          for n, d, o, bl in _sizes))
+check("the press costs the interference its roughness, and a clearance fit costs nothing",
+      abs(B.effective_interference_um(10.0, 25.0) - 10.0 * 25.0 / 27.0) < 1e-12
+      and B.effective_interference_um(-13.0, 25.0) == -13.0)
+check("every row's clearance loss is the factor times the interference that survived the press",
+      all(abs(r["eaten_um"] - r["factor"] * max(r["effective_um"], 0.0)) < 1e-12 for r in _f))
+_loose = [r for r in _f if r["shaft_class"] == "h6" and r["corner"] == "loosest"][0]
+check("the loosest class at its loosest corner is a clearance fit and takes nothing out",
+      _loose["interference_um"] < 0.0 and _loose["eaten_um"] == 0.0
+      and _loose["left_min_um"] == _f[0]["cn_min_um"] and _loose["left_max_um"] == _f[0]["cn_max_um"],
+      _loose)
+check("even the loosest class at its tightest corner leaves a CN bearing below its own minimum",
+      all(r["left_min_um"] < 0.0 for r in _f if r["corner"] == "tightest"),
+      [(r["shaft_class"], round(r["left_min_um"], 2)) for r in _f if r["corner"] == "tightest"])
+check("the tightest class at its tightest corner takes more out than the whole CN band holds",
+      max(r["eaten_um"] for r in _f) > _f[0]["cn_max_um"],
+      max(r["eaten_um"] for r in _f))
+check("within every class the tightest corner takes more out than the loosest one",
+      all(a["eaten_um"] > b["eaten_um"] for a, b in zip(_f[0::2], _f[1::2])),
+      [(a["shaft_class"], round(a["eaten_um"], 1), round(b["eaten_um"], 1))
+       for a, b in zip(_f[0::2], _f[1::2])])
+check("the README quotes the fit table and the paragraphs that read it",
+      B.fit_markdown(_f) in open(os.path.join(
+          os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")).read())
+
+# --- the clearance a fit leaves, in stiffness --------------------------------------------
+_cs = B.clearance_stiffness_rows()
+_zero = [r for r in _cs if abs(r["clearance_um"]) < 1e-9][0]
+_ct = bench.clearance_table()
+check("zero clearance is eps = 0.5 and the number the clearance table already quotes",
+      abs(_zero["epsilon"] - 0.5) < 1e-6
+      and abs(_zero["stiffness_mn_m"] - [r for r in _ct if abs(r["epsilon"] - 0.5) < 1e-12][0]["stiffness_mn_m"]) < 1e-9,
+      (_zero["epsilon"], _zero["stiffness_mn_m"]))
+check("the arc-closed row is eps = 1 and reproduces the clearance table's own last row",
+      abs(_cs[-1]["epsilon"] - 1.0) < 1e-12
+      and abs(_cs[-1]["stiffness_mn_m"] - _ct[-1]["stiffness_mn_m"]) < 1e-9
+      and abs(_cs[-1]["against_zero"] - _ct[-1]["ratio"]) < 1e-9,
+      (_cs[-1]["stiffness_mn_m"], _ct[-1]["stiffness_mn_m"]))
+check("the clearance is solved, not rearranged: the bisection inverts the relation it came from",
+      all(abs(B.clearance_eps(B.clearance_at_eps_m(e, 500.0, 7.94e-3, 9), 500.0, 7.94e-3, 9) - e) < 1e-9
+          for e in (0.15, 0.2, 0.35, 0.5, 0.8, 1.0)))
+try:
+    B.clearance_eps(-1e-5, 500.0, 7.94e-3, 9)
+    _raised = False
+except ValueError:
+    _raised = True
+check("a clearance past the arc closing raises rather than returning a number", _raised)
+_open = [r for r in _cs if not r["closed"]]
+check("more clearance is less stiffness, all the way down to none",
+      all(b["stiffness_mn_m"] > a["stiffness_mn_m"] for a, b in zip(_open, _open[1:])),
+      [round(r["stiffness_mn_m"], 1) for r in _open])
+check("past the arc closing it turns round: the preloaded row is stiffer than the zero-clearance one",
+      _cs[-1]["stiffness_mn_m"] > _zero["stiffness_mn_m"])
+check("the README quotes the stiffness table and the paragraph that reads it",
+      B.clearance_stiffness_markdown(_cs) in open(os.path.join(
+          os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")).read())
+
 print()
 if fails:
     print("%d failure(s): %s" % (len(fails), ", ".join(fails)))

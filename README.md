@@ -133,6 +133,89 @@ alone, which is what makes the rest of the column worth reading. A preload is no
 not the same calculation - past the point where the arc closes, the external load is carried by the
 difference between the balls' deflections, which is the preload with the load superimposed on it.
 
+## The fit, which is a clearance the drawing does not show
+
+The Limits say the fits are not modelled. A fit is a tolerance on a drawing, and it is not a mounting
+detail: press an inner ring onto a journal and the ring's bore grows, the shaft's surface sinks, and
+what is left between the ring and the balls is less than the bearing was made with. That difference is
+the bearing's internal clearance, so the fit reaches every stiffness in this file. It needs two
+published tables and nothing else - ISO 286-2's deviations for the journal and ISO 492's for the
+bearing's own bore - and the rest is Lamé, because the ring is a thick cylinder and the shaft is a
+solid one.
+
+```bash
+python3 -c "from bearinglab import bearing as B; print(B.fit_markdown(B.fit_rows()))"
+```
+```
+<!-- fit:start -->
+| shaft class | the shaft | the bearing's bore | interference | after the press | clearance it takes | left of a CN minimum | left of a CN maximum |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| h6, tightest | +0 µm | -10 µm | 10.0 µm | 9.3 µm | 7.1 µm | -2.1 µm | +12.9 µm |
+| h6, loosest | -13 µm | +0 µm | -13.0 µm | -13.0 µm | 0.0 µm | +5.0 µm | +20.0 µm |
+| k6, tightest | +15 µm | -10 µm | 25.0 µm | 23.1 µm | 17.8 µm | -12.8 µm | +2.2 µm |
+| k6, loosest | +2 µm | +0 µm | 2.0 µm | 1.9 µm | 1.4 µm | +3.6 µm | +18.6 µm |
+| m6, tightest | +21 µm | -10 µm | 31.0 µm | 28.7 µm | 22.1 µm | -17.1 µm | -2.1 µm |
+| m6, loosest | +8 µm | +0 µm | 8.0 µm | 7.4 µm | 5.7 µm | -0.7 µm | +14.3 µm |
+| n6, tightest | +28 µm | -10 µm | 38.0 µm | 35.2 µm | 27.0 µm | -22.0 µm | -7.0 µm |
+| n6, loosest | +15 µm | +0 µm | 15.0 µm | 13.9 µm | 10.7 µm | -5.7 µm | +9.3 µm |
+
+The bearing is a 6205: its bore is 25 mm and its inner ring's wall runs from 12.50 to 15.28
+mm, so the reduction factor is 0.768 - computed from Lamé and not taken from a rule of
+thumb. It lands inside the 0.7 to 0.9 the catalogues print, just under the 0.8 they give as
+general, and that 0.8 is not a constant of the arithmetic: the same calculation gives 0.712
+for the 6203 and 0.801 for the 6208, because a bigger bearing has a thinner ring for its
+bore. The controls are the two limits of the factor - a vanishingly thin ring gives 1 and an
+infinitely thick one gives Poisson's ratio, 0.30 - and no bearing can be outside them.
+
+The corners are the ends of the stack and nobody gets both at once. The bearing's own bore
+is 0 to -10 µm, so the bore at its lower limit is worth 10 µm of interference on its own,
+before the shaft class is counted - half the clearance band this table is spending, and the
+reason the tightest corner of even the loosest class is not free. Read the n6 block: at its
+tightest corner the fit takes 27.0 µm out of a clearance that starts at 5 and ends at 20, so
+the bearing has none left before it turns. It is not only the tight class - h6 at 7.1 µm, k6
+at 17.8 µm and m6 at 22.1 µm. The control is the other end of the loosest class: h6 at its
+loosest corner takes 0.0 µm, because there the shaft is smaller than the bore and the fit is
+a clearance, and its last two columns are the catalogue's own 5 and 20. Nothing here says
+which class a design should have. It says what each one costs, and what it costs is the
+bearing's clearance: a tolerance on a drawing is a term in the stiffness.
+<!-- fit:end -->
+```
+
+## What the clearance the fit leaves does to the stiffness
+
+The clearance table above is indexed by the load-distribution factor, and nobody measures that. A fit
+is measured in micrometres, and the two are the same relation read in opposite directions: a ball
+carries nothing until its approach beats the clearance, so the arc ends at `c = delta_max (1/eps - 2)`,
+with `delta_max` itself a function of `eps` through the sharing. It is solved rather than rearranged,
+and it is what turns a tolerance on a drawing into the number the tables above quote.
+
+```bash
+python3 -c "from bearinglab import bearing as B; print(B.clearance_stiffness_markdown(B.clearance_stiffness_rows()))"
+```
+```
+<!-- fit_stiffness:start -->
+| what is left of the clearance | the load distribution factor | the stiffness at 500 N | against zero clearance |
+| ---: | ---: | ---: | ---: |
+| 20.0 µm | 0.203 | 109.6 MN/m | 0.788 |
+| 12.5 µm | 0.253 | 116.9 MN/m | 0.840 |
+| 5.0 µm | 0.351 | 127.7 MN/m | 0.918 |
+| 2.0 µm | 0.424 | 134.0 MN/m | 0.963 |
+| 0.0 µm | 0.500 | 139.1 MN/m | 1.000 |
+| -5.0 µm, the arc closed | 1.000 | 149.4 MN/m | 1.074 |
+
+The zero row is the control: no clearance is ``eps = 0.5``, which is the number the
+stiffness table has always quoted - 139.1 MN/m at 500 N - and it comes back out of the
+bisection rather than being put in. The last row is the other end, the arc just closed at
+5.0 µm of preload, and it reproduces the clearance table's own 1.074x. Between them a
+clearance is worth what the section above says it is worth, now in the micrometres a drawing
+produces: 20.0 µm leaves 109.6 MN/m, 79% of the zero-clearance number, and that 20.0 µm is
+``eps`` 0.203, which is the clearance table's own 0.20 row. Every clearance a fit can leave
+is in this part of the table, between 20 µm and nothing. Past the last row the ring is
+preloaded and the stiffness stops falling - a preload is stiffer than no clearance, not
+softer - which is a different calculation and the reason this table stops here.
+<!-- fit_stiffness:end -->
+```
+
 ## A preloaded pair, which is the difference between two bearings
 
 The clearance section says a preload is not the next row of that table, and it is not: past the point
@@ -489,9 +572,14 @@ bearing would need a different pair of shapes entirely.
   (`whirl_rows`, the section below): the disc's polar inertia splits the critical into a forward and a
   backward whirl, and on this shaft a 50 mm rotor moves it by 0.13% either way, so the published
   number stands and it would take a 436 mm rotor at this mass to reach a 10% split.
-- **No lubrication, no temperature, no mounting.** The DN limit is quoted as `bore x rpm` against the
-  classes of lubrication it is usually compared with; the film thickness, the viscosity at
-  temperature, and the fits are not modelled.
+- **No lubrication, no temperature, and half a fit.** The DN limit is quoted as `bore x rpm` against the
+  classes of lubrication it is usually compared with; the film thickness and the viscosity at
+  temperature are not modelled. The fit is in now (`ring_reduction_factor`, `fit_rows`, the section
+  above): the journal's tolerance zone against the bearing's own bore, through Lamé to the clearance
+  the bearing is left with, and the tightest corner of an n6 journal takes more out of a CN bearing
+  than a CN bearing has. What is still absent is the housing's half of the same arithmetic - an outer
+  ring pressed into a housing loses clearance the same way, and only the inner ring is in the table -
+  and the temperature difference between the rings, which is the third term in the same budget.
 
 ## Reproduce it
 

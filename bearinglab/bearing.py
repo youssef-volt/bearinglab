@@ -553,3 +553,251 @@ def mode_markdown(rows) -> str:
             heavy["first_rpm"], heavy["first_over_bare"], heavy["ratio"],
             two_kg[0]["first_rpm"] if two_kg else float("nan"), rayleigh, agreement), width=92))
     return chr(10).join(out)
+
+
+#: ISO 286-2, the 18-30 mm size band: the shaft tolerance zones this section can put on the journal,
+#: as (class, upper deviation es, lower deviation ei) in micrometres. Supplied from the standard's
+#: table, which is what this section spends.
+JOURNAL_FITS_UM = (("h6", 0.0, -13.0), ("k6", 15.0, 2.0), ("m6", 21.0, 8.0), ("n6", 28.0, 15.0))
+
+#: ISO 492 normal class, 18-30 mm bore: the bearing's own bore is 0 to -10 um. It is not an H7 hole,
+#: and that 10 um is half the clearance band the fit is spending.
+BEARING_BORE_UM = (0.0, -10.0)
+
+#: ISO 5753-1, normal (CN) radial internal clearance at a 24-30 mm bore: 5 to 20 um before mounting.
+CN_CLEARANCE_UM = (5.0, 20.0)
+
+#: NSK's effective interference: the roughness peaks that flatten when the ring is pressed on, about
+#: 2 um on a ground seat whatever the diameter, so the interference a micrometer reads is scaled by
+#: ``d / (d + 2)``. The one supplied number in the chain, and the checks print both ends of it.
+SEAT_ROUGHNESS_UM = 2.0
+
+
+def ring_reduction_factor(inner_radius_m: float, outer_radius_m: float,
+                          nu: float = NU_STEEL) -> float:
+    """``f``: the share of a diametral interference that comes off the bearing's internal clearance.
+
+    Press an inner ring onto a solid shaft and two things happen at the interface: the ring's bore
+    grows and the shaft's surface sinks. With the contact pressure ``p`` the Lamé solution gives
+
+        u_ring  = p a / E ((b^2 + a^2)/(b^2 - a^2) + nu),     u_shaft = p a (1 - nu) / E
+
+    so the interference is ``delta = 2 (u_ring + u_shaft)`` and the clearance lost is
+    ``2 (u_ring - u_shaft)``. Their ratio is a pure number in the ring's wall:
+
+        f = ((b^2 + a^2)/(b^2 - a^2) + 2 nu - 1) / ((b^2 + a^2)/(b^2 - a^2) + 1)
+
+    The two limits are the controls and neither is a fitted number: an infinitely thick ring gives
+    ``f = nu``, because the shaft's own compression is then all the interference there is and only
+    Poisson's ratio of it can come back as clearance, and a vanishingly thin ring gives ``f = 1``,
+    because the ring grows and the shaft does not. Every real bearing sits between them, and the
+    0.8 that the catalogues print as a rule of thumb is one number inside that bracket.
+    """
+    if not 0.0 < inner_radius_m < outer_radius_m:
+        raise ValueError("a ring's wall has a positive thickness")
+    wall = ((outer_radius_m / inner_radius_m) ** 2 + 1.0) / ((outer_radius_m / inner_radius_m) ** 2 - 1.0)
+    return (wall + 2.0 * nu - 1.0) / (wall + 1.0)
+
+
+def inner_raceway_diameter_m(bore_m: float, outside_m: float, ball_m: float) -> float:
+    """The inner ring's outer surface, from the catalogue's three published diameters.
+
+    The balls run on the pitch circle ``(d + D)/2`` and the inner raceway is one ball diameter inside
+    it, so the surface the ring's wall runs out to is ``(d + D)/2 - d_ball``. Nothing here is a new
+    constant: ``d``, ``D`` and the ball diameter are the three numbers the stiffness table already
+    uses, and the wall they imply is what the Lamé factor needs.
+    """
+    return 0.5 * (bore_m + outside_m) - ball_m
+
+
+def effective_interference_um(interference_um: float, bore_mm: float,
+                              roughness_um: float = SEAT_ROUGHNESS_UM) -> float:
+    """The interference that survives the press: the roughness flattens, the rest is real.
+
+    NSK's correction, and it is the one supplied number in the chain - about 2 um comes off a ground
+    seat whatever the diameter, so the interference scales by ``d / (d + 2)``. A clearance fit has no
+    interference to lose and this returns it unchanged, negative and all.
+    """
+    if interference_um <= 0.0:
+        return interference_um
+    return interference_um * bore_mm / (bore_mm + roughness_um)
+
+
+def fit_rows(name: str = "6205", bore_mm: float = 25.0, outside_mm: float = 52.0, ball_mm: float = 7.94,
+             fits=JOURNAL_FITS_UM, bore_um=BEARING_BORE_UM, cn_um=CN_CLEARANCE_UM) -> list:
+    """What each shaft class costs the bearing's clearance, at both ends of its tolerance zone.
+
+    The Limits say the fits are not modelled. This is the fit: the journal's tolerance zone against
+    the bearing's own bore tolerance, through Lamé to the clearance, and against the clearance band
+    the catalogue prints. Two corners per class, because a tolerance zone is a zone - the tightest
+    corner is the shaft at its upper limit with the bore at its lower one, and the loosest is both at
+    the other end.
+    """
+    inner = 0.5 * bore_mm * 1e-3
+    raceway = 0.5 * inner_raceway_diameter_m(bore_mm * 1e-3, outside_mm * 1e-3, ball_mm * 1e-3)
+    factor = ring_reduction_factor(inner, raceway)
+    rows = []
+    for cls, es, ei in fits:
+        for corner, shaft_um, bearing_um in (("tightest", es, bore_um[1]),
+                                             ("loosest", ei, bore_um[0])):
+            interference = shaft_um - bearing_um
+            effective = effective_interference_um(interference, bore_mm)
+            eaten = factor * max(effective, 0.0)
+            rows.append({"name": name, "shaft_class": cls, "corner": corner, "shaft_um": shaft_um,
+                         "bore_um": bearing_um, "interference_um": interference,
+                         "effective_um": effective, "eaten_um": eaten,
+                         "left_min_um": cn_um[0] - eaten, "left_max_um": cn_um[1] - eaten,
+                         "factor": factor, "raceway_mm": 2.0 * raceway * 1e3,
+                         "bore_mm": bore_mm, "cn_min_um": cn_um[0], "cn_max_um": cn_um[1]})
+    return rows
+
+
+def fit_markdown(rows) -> str:
+    import textwrap
+    out = ["| shaft class | the shaft | the bearing's bore | interference | after the press "
+           "| clearance it takes | left of a CN minimum | left of a CN maximum |",
+           "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %s, %s | %+.0f µm | %+.0f µm | %.1f µm | %.1f µm | %.1f µm | %+.1f µm | %+.1f µm |"
+                   % (r["shaft_class"], r["corner"], r["shaft_um"], r["bore_um"],
+                      r["interference_um"], r["effective_um"], r["eaten_um"],
+                      r["left_min_um"], r["left_max_um"]))
+    out.append("")
+    tight = [r for r in rows if r["corner"] == "tightest"]
+    loose = [r for r in rows if r["corner"] == "loosest"]
+    worst = max(rows, key=lambda r: r["eaten_um"])
+    least = min(rows, key=lambda r: r["eaten_um"])
+    over = [r for r in tight if r["left_min_um"] < 0.0]
+    others = " and ".join("%.3f for the %s" % (ring_reduction_factor(
+        0.5 * b * 1e-3, 0.5 * inner_raceway_diameter_m(b * 1e-3, o * 1e-3, d * 1e-3)) , n)
+        for n, b, o, d in (("6203", 17.0, 40.0, 6.35), ("6208", 40.0, 80.0, 12.70)))
+    out.append(textwrap.fill(
+        "The bearing is a %s: its bore is %.0f mm and its inner ring's wall runs from %.2f to %.2f mm, "
+        "so the reduction factor is %.3f - computed from Lamé and not taken from a rule of thumb. It "
+        "lands inside the 0.7 to 0.9 the catalogues print, just under the 0.8 they give as general, "
+        "and that 0.8 is not a constant of the arithmetic: the same calculation gives %s, because a "
+        "bigger bearing has a thinner ring for its bore. The controls are the two limits of the "
+        "factor - a vanishingly thin ring gives 1 and an infinitely thick one gives Poisson's ratio, "
+        "%.2f - and no bearing can be outside them."
+        % (rows[0]["name"], rows[0]["bore_mm"], rows[0]["bore_mm"] / 2.0,
+           rows[0]["raceway_mm"] / 2.0, rows[0]["factor"], others, NU_STEEL), width=92))
+    out.append("")
+    rest = [r for r in over if r["shaft_class"] != worst["shaft_class"]]
+    out.append(textwrap.fill(
+        "The corners are the ends of the stack and nobody gets both at once. The bearing's own bore is "
+        "0 to -10 µm, so the bore at its lower limit is worth %.0f µm of interference on its own, "
+        "before the shaft class is counted - half the clearance band this table is spending, and the "
+        "reason the tightest corner of even the loosest class is not free. Read the %s block: at its "
+        "tightest corner the fit takes %.1f µm out of a clearance that starts at %.0f and ends at "
+        "%.0f, so the bearing has none left before it turns. It is not only the tight class - %s. The "
+        "control is the other end of the loosest class: %s at its loosest corner takes %.1f µm, "
+        "because there the shaft is smaller than the bore and the fit is a clearance, and its last two "
+        "columns are the catalogue's own %.0f and %.0f. Nothing here says which class a design should "
+        "have. It says what each one costs, and what it costs is the bearing's clearance: a tolerance "
+        "on a drawing is a term in the stiffness."
+        % (abs(BEARING_BORE_UM[1]), worst["shaft_class"], worst["eaten_um"], rows[0]["cn_min_um"],
+           rows[0]["cn_max_um"],
+           ", ".join("%s at %.1f µm" % (r["shaft_class"], r["eaten_um"]) for r in rest[:-1])
+           + (" and %s at %.1f µm" % (rest[-1]["shaft_class"], rest[-1]["eaten_um"]) if len(rest) > 1 else ""),
+           least["shaft_class"], least["eaten_um"], rows[0]["cn_min_um"], rows[0]["cn_max_um"]),
+        width=92))
+    return "\n".join(out)
+
+
+def max_ball_approach_m(epsilon: float, load_n: float, ball_diameter_m: float, count: int,
+                        e_pa: float = E_STEEL_PA, nu: float = NU_STEEL) -> float:
+    """``delta_max``: how far the most heavily loaded ball approaches, at a given sharing."""
+    share = STRIBECK_BALL if epsilon == 0.5 else stribeck_integral(epsilon)
+    return hertz_delta_m(load_n / (count * share), 0.5 * ball_diameter_m, e_pa, nu)
+
+
+def clearance_at_eps_m(epsilon: float, load_n: float, ball_diameter_m: float, count: int) -> float:
+    """The radial clearance that leaves the load distributed at ``epsilon``, metres.
+
+    A ball at angle ``psi`` carries nothing until its approach beats the clearance, which puts the end
+    of the loaded arc at ``1 - cos(psi) = 2 eps``; the same geometry gives ``c = delta_max (1/eps - 2)``.
+    ``eps = 0.5`` is zero clearance exactly and ``eps = 1`` is ``c = -delta_max``, the point where the
+    arc has closed - which is where this relation stops describing a bearing and starts describing a
+    preload.
+    """
+    return max_ball_approach_m(epsilon, load_n, ball_diameter_m, count) * (1.0 / epsilon - 2.0)
+
+
+def clearance_eps(clearance_m: float, load_n: float, ball_diameter_m: float, count: int) -> float:
+    """The load-distribution factor a residual clearance leaves, solved rather than rearranged.
+
+    The clearance table goes from ``eps`` to the sharing. This is the same relation the other way and
+    it is not a rearrangement, because ``delta_max`` is itself a function of ``eps`` through
+    ``Q_max = Fr / (Z J_r(eps))``: the softer the sharing, the harder the worst ball is worked, the
+    deeper it sits, and the more clearance the same ``eps`` implies. It is monotonic, so it is
+    bisected. A clearance more negative than ``-delta_max(1)`` has closed the arc and this raises
+    instead of returning a number - a preload is the pair section's calculation, not this integral's.
+    """
+    if clearance_m < clearance_at_eps_m(1.0, load_n, ball_diameter_m, count):
+        raise ValueError("the clearance has closed the arc: that is a preload, not a clearance")
+    lo, hi = 1e-6, 1.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if clearance_at_eps_m(mid, load_n, ball_diameter_m, count) > clearance_m:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo < 1e-14:
+            break
+    eps = 0.5 * (lo + hi)
+    #: zero clearance is ``eps = 0.5`` by construction, and the stiffness has an exact branch there
+    #: (the catalogue's 0.2288 rather than the integral's 0.22883), so a bisection that lands two ulp
+    #: away is snapped back onto it instead of being carried as a slightly different bearing
+    return 0.5 if abs(eps - 0.5) < 1e-9 else eps
+
+
+def clearance_stiffness_rows(ball_mm: float = 7.94, count: int = 9, load_n: float = 500.0,
+                             clearances_um=(20.0, 12.5, 5.0, 2.0, 0.0)) -> list:
+    """What a clearance in micrometres does to the stiffness, which the fit now produces in micrometres.
+
+    The clearance table is indexed by ``eps``, and nobody measures ``eps``; a fit is measured in
+    micrometres. This is the same table reached from the number a drawing produces. The last row is
+    the arc closing, which is the clearance table's own 1.074x row and the end of what this describes.
+    """
+    rows = []
+    k0 = ball_bearing_stiffness_n_per_m(load_n, ball_mm * 1e-3, count, epsilon=0.5)
+    for c_um in clearances_um:
+        eps = clearance_eps(c_um * 1e-6, load_n, ball_mm * 1e-3, count)
+        k = ball_bearing_stiffness_n_per_m(load_n, ball_mm * 1e-3, count, epsilon=eps)
+        rows.append({"clearance_um": c_um, "epsilon": eps, "stiffness_mn_m": k / 1e6,
+                     "against_zero": k / k0, "closed": False})
+    closed = clearance_at_eps_m(1.0, load_n, ball_mm * 1e-3, count)
+    k1 = ball_bearing_stiffness_n_per_m(load_n, ball_mm * 1e-3, count, epsilon=1.0)
+    rows.append({"clearance_um": closed * 1e6, "epsilon": 1.0, "stiffness_mn_m": k1 / 1e6,
+                 "against_zero": k1 / k0, "closed": True})
+    return rows
+
+
+def clearance_stiffness_markdown(rows, load_n: float = 500.0) -> str:
+    import textwrap
+    out = ["| what is left of the clearance | the load distribution factor | the stiffness at %.0f N "
+           "| against zero clearance |" % load_n,
+           "| ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        label = "%.1f µm, the arc closed" % r["clearance_um"] if r["closed"] else "%.1f µm" % r["clearance_um"]
+        out.append("| %s | %.3f | %.1f MN/m | %.3f |" % (label, r["epsilon"],
+                                                         r["stiffness_mn_m"], r["against_zero"]))
+    out.append("")
+    zero = [r for r in rows if not r["closed"] and abs(r["clearance_um"]) < 1e-9][0]
+    last = rows[-1]
+    wide = max((r for r in rows if not r["closed"]), key=lambda r: r["clearance_um"])
+    out.append(textwrap.fill(
+        "The zero row is the control: no clearance is ``eps = 0.5``, which is the number the stiffness "
+        "table has always quoted - %.1f MN/m at %.0f N - and it comes back out of the bisection rather "
+        "than being put in. The last row is the other end, the arc just closed at %.1f µm of preload, "
+        "and it reproduces the clearance table's own 1.074x. Between them a clearance is worth what "
+        "the section above says it is worth, now in the micrometres a drawing produces: %.1f µm leaves "
+        "%.1f MN/m, %.0f%% of the zero-clearance number, and that %.1f µm is ``eps`` %.3f, which is "
+        "the clearance table's own 0.20 row. Every clearance a fit can leave is in this part of the "
+        "table, between 20 µm and nothing. Past the last row the ring is preloaded and the stiffness "
+        "stops falling - a preload is stiffer than no clearance, not softer - which is a different "
+        "calculation and the reason this table stops here."
+        % (zero["stiffness_mn_m"], load_n, -last["clearance_um"], wide["clearance_um"],
+           wide["stiffness_mn_m"], 100.0 * wide["against_zero"], wide["clearance_um"],
+           wide["epsilon"]), width=92))
+    return "\n".join(out)

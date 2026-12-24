@@ -1,0 +1,44 @@
+[
+  {
+    "clearance_um": 20.0,
+    "epsilon": 0.2031167917669655,
+    "stiffness_mn_m": 109.62284518073251,
+    "against_zero": 0.7882782211363479,
+    "closed": false
+  },
+  {
+    "clearance_um": 12.5,
+    "epsilon": 0.25330672060142445,
+    "stiffness_mn_m": 116.86698820127175,
+    "against_zero": 0.8403695545119173,
+    "closed": false
+  },
+  {
+    "clearance_um": 5.0,
+    "epsilon": 0.350696441054573,
+    "stiffness_mn_m": 127.7203371352672,
+    "against_zero": 0.9184140403757609,
+    "closed": false
+  },
+  {
+    "clearance_um": 2.0,
+    "epsilon": 0.42422926919906023,
+    "stiffness_mn_m": 133.95598141541038,
+    "against_zero": 0.9632534401622413,
+    "closed": false
+  },
+  {
+    "clearance_um": 0.0,
+    "epsilon": 0.5,
+    "stiffness_mn_m": 139.0661853155158,
+    "against_zero": 1.0,
+    "closed": false
+  },
+  {
+    "clearance_um": -5.021694928282269,
+    "epsilon": 1.0,
+    "stiffness_mn_m": 149.3519639705685,
+    "against_zero": 1.073963189769793,
+    "closed": true
+  }
+]
