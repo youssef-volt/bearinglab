@@ -340,6 +340,19 @@ check("the README quotes the stiffness table and the paragraph that reads it",
       B.clearance_stiffness_markdown(_cs) in open(os.path.join(
           os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")).read())
 
+# --- every section owns a block, and every block is owned by a section -------------------
+import re
+_readme = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "README.md")).read()
+_markers = re.findall(r"<!-- ([a-z_]+):start -->", _readme)
+check("every section the generator can write has exactly one block in the README, and none is orphaned",
+      sorted(_markers) == sorted(sec[0] for sec in bench.SECTIONS)
+      and len(_markers) == len(set(_markers)),
+      (_markers, [sec[0] for sec in bench.SECTIONS]))
+_drift = [sec[0] for sec in bench.SECTIONS if sec[2](sec[1]()).strip() not in _readme]
+check("every section's table and its prose are quoted in the README, not only the ones with a test",
+      not _drift, _drift)
+
 print()
 if fails:
     print("%d failure(s): %s" % (len(fails), ", ".join(fails)))
