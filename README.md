@@ -1,5 +1,9 @@
 # bearinglab
 
+<p align="center">
+  <img alt="ci" src="https://github.com/youssef-volt/bearinglab/actions/workflows/ci.yml/badge.svg">
+</p>
+
 A rolling bearing is chosen by four numbers and a shaft. The life the catalogue rating buys at the
 load it actually carries, the static safety beside it for a load that is not turning, the stiffness
 that decides what the shaft does, and the DN value that decides whether the lubrication is asked to
@@ -656,6 +660,10 @@ python3 bench.py --only stiffness   # one section: its rows, its results file, i
 python3 bench.py --only page        # the page, from the committed results
 python3 tests/test_bearinglab.py    # the checks
 ```
+
+The workflow in `.github/workflows/ci.yml` runs the generator and the checks on every push: it deletes
+`results/` and `docs/`, rebuilds them, requires the README and the page back byte for byte and each
+results file back to a relative 1e-9, then runs the 88 checks. The badge above is that run.
 
 A section writes its own block between the markers in this file, so a number here that the code can
 no longer produce fails the tests rather than sitting there.
