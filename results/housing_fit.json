@@ -1,0 +1,178 @@
+[
+  {
+    "name": "6205",
+    "wall": 1.5,
+    "interference_um": 5.0,
+    "f_outer": 0.7686144956018934,
+    "eaten_um": 3.843072478009467,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 3.8422937625065097,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 1.5,
+    "interference_um": 10.0,
+    "f_outer": 0.7686144956018934,
+    "eaten_um": 7.686144956018934,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 7.684587525013019,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 1.5,
+    "interference_um": 20.0,
+    "f_outer": 0.7686144956018934,
+    "eaten_um": 15.372289912037868,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 15.369175050026039,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 1.5,
+    "interference_um": 30.0,
+    "f_outer": 0.7686144956018934,
+    "eaten_um": 23.058434868056803,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 23.05376257503906,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 2.0,
+    "interference_um": 5.0,
+    "f_outer": 0.8366285857985442,
+    "eaten_um": 4.183142928992721,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 3.8422937625065097,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 2.0,
+    "interference_um": 10.0,
+    "f_outer": 0.8366285857985442,
+    "eaten_um": 8.366285857985442,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 7.684587525013019,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 2.0,
+    "interference_um": 20.0,
+    "f_outer": 0.8366285857985442,
+    "eaten_um": 16.732571715970884,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 15.369175050026039,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 2.0,
+    "interference_um": 30.0,
+    "f_outer": 0.8366285857985442,
+    "eaten_um": 25.098857573956323,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 23.05376257503906,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 3.0,
+    "interference_um": 5.0,
+    "f_outer": 0.8710381754425147,
+    "eaten_um": 4.355190877212573,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 3.8422937625065097,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 3.0,
+    "interference_um": 10.0,
+    "f_outer": 0.8710381754425147,
+    "eaten_um": 8.710381754425146,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 7.684587525013019,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 3.0,
+    "interference_um": 20.0,
+    "f_outer": 0.8710381754425147,
+    "eaten_um": 17.420763508850293,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 15.369175050026039,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 3.0,
+    "interference_um": 30.0,
+    "f_outer": 0.8710381754425147,
+    "eaten_um": 26.131145263275442,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 23.05376257503906,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 10.0,
+    "interference_um": 5.0,
+    "f_outer": 0.8912546798778438,
+    "eaten_um": 4.456273399389219,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 3.8422937625065097,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 10.0,
+    "interference_um": 10.0,
+    "f_outer": 0.8912546798778438,
+    "eaten_um": 8.912546798778438,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 7.684587525013019,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 10.0,
+    "interference_um": 20.0,
+    "f_outer": 0.8912546798778438,
+    "eaten_um": 17.825093597556876,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 15.369175050026039,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  },
+  {
+    "name": "6205",
+    "wall": 10.0,
+    "interference_um": 30.0,
+    "f_outer": 0.8912546798778438,
+    "eaten_um": 26.737640396335316,
+    "f_inner": 0.7684587525013019,
+    "eaten_inner_um": 23.05376257503906,
+    "raceway_mm": 46.44000000000001,
+    "outside_mm": 52.0
+  }
+]

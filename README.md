@@ -216,6 +216,68 @@ softer - which is a different calculation and the reason this table stops here.
 <!-- fit_stiffness:end -->
 ```
 
+## The housing's half of the fit
+
+The fit section priced one end of the bearing. The other end loses clearance the same way and by a
+different number: press an outer ring into a housing and the ring compresses inward while the housing's
+bore grows outward, and the raceway shrinks by the share of the interference the ring takes. It is the
+same Lamé arithmetic with the boundary conditions the other way round, and it comes out as a pure
+number in the ring's wall and the housing's:
+
+    f = 2 a b / (b^2 - a^2)  /  ( (b^2 + a^2)/(b^2 - a^2) + (c^2 + b^2)/(c^2 - b^2) )
+
+with `a` the outer raceway radius, `b` the bearing's outside radius and `c` the housing's. The two
+limits are the controls and neither is fitted: a vanishingly thin ring gives 1, and a rigid housing
+gives `a/b`, the raceway over the outside radius. What is supplied rather than derived is the
+interference itself, because which housing class a drawing calls out is a decision; the table says
+what each micrometre of it costs.
+
+```bash
+python3 -c "from bearinglab import bearing as B; print(B.housing_fit_markdown(B.housing_fit_rows()))"
+```
+```
+<!-- housing_fit:start -->
+| housing wall, of the outside radius | interference | the outer ring's factor | clearance it takes | the inner ring, same interference |
+| ---: | ---: | ---: | ---: | ---: |
+| 1.5x | 5 µm | 0.769 | 3.8 µm | 3.8 µm |
+| 1.5x | 10 µm | 0.769 | 7.7 µm | 7.7 µm |
+| 1.5x | 20 µm | 0.769 | 15.4 µm | 15.4 µm |
+| 1.5x | 30 µm | 0.769 | 23.1 µm | 23.1 µm |
+| 2.0x | 5 µm | 0.837 | 4.2 µm | 3.8 µm |
+| 2.0x | 10 µm | 0.837 | 8.4 µm | 7.7 µm |
+| 2.0x | 20 µm | 0.837 | 16.7 µm | 15.4 µm |
+| 2.0x | 30 µm | 0.837 | 25.1 µm | 23.1 µm |
+| 3.0x | 5 µm | 0.871 | 4.4 µm | 3.8 µm |
+| 3.0x | 10 µm | 0.871 | 8.7 µm | 7.7 µm |
+| 3.0x | 20 µm | 0.871 | 17.4 µm | 15.4 µm |
+| 3.0x | 30 µm | 0.871 | 26.1 µm | 23.1 µm |
+| 10.0x | 5 µm | 0.891 | 4.5 µm | 3.8 µm |
+| 10.0x | 10 µm | 0.891 | 8.9 µm | 7.7 µm |
+| 10.0x | 20 µm | 0.891 | 17.8 µm | 15.4 µm |
+| 10.0x | 30 µm | 0.891 | 26.7 µm | 23.1 µm |
+
+The outer ring is the inner ring's arithmetic run the other way round, and it is not its
+mirror. The inner ring's factor is bracketed by Poisson's ratio and one; the outer ring's is
+bracketed by zero and the raceway radius over the outside radius, 0.8931 here, because the
+housing's own growth can only ever take a share. A housing of ten times the outside radius -
+as good as rigid - gives 0.891, within 0.20% of that ceiling: the bore cannot move, so the
+ring takes all of the interference and gives it up at its raceway. Thin the housing and the
+factor falls - 0.769 at one and a half times the outside radius - because the bore grows and
+absorbs some of it, and a vanishingly thin housing would absorb all of it. The other end of
+the bracket is the ring itself: a vanishingly thin outer ring gives 1.000.
+
+So the housing's half is not a small correction, and the wall is the reason. The same 20 µm
+of interference costs 17.8 µm of clearance in a rigid housing and 15.4 µm at a wall of one
+and a half, and the catalogue's rule of thumb for an outer ring - 0.7 - is a housing wall of
+about 1.3 times the outside radius, thinner than any row here: the 0.7 is a thin housing and
+not a property of the ring. The inner ring's column is the same interference for comparison,
+not the same fit, because the two halves are different tolerance zones on different
+diameters; what this table gives is what each costs per micrometre, which is the number a
+clearance budget adds up. It does not say which housing class to call out on the drawing,
+because that is a decision and not an arithmetic.
+<!-- housing_fit:end -->
+```
+
 ## A preloaded pair, which is the difference between two bearings
 
 The clearance section says a preload is not the next row of that table, and it is not: past the point
@@ -577,9 +639,14 @@ bearing would need a different pair of shapes entirely.
   temperature are not modelled. The fit is in now (`ring_reduction_factor`, `fit_rows`, the section
   above): the journal's tolerance zone against the bearing's own bore, through Lamé to the clearance
   the bearing is left with, and the tightest corner of an n6 journal takes more out of a CN bearing
-  than a CN bearing has. What is still absent is the housing's half of the same arithmetic - an outer
-  ring pressed into a housing loses clearance the same way, and only the inner ring is in the table -
-  and the temperature difference between the rings, which is the third term in the same budget.
+  than a CN bearing has. The housing's half is in now
+  (`housing_reduction_factor`, `housing_fit_rows`, the section above): the outer ring's share of an
+  interference is a pure number in its wall and the housing's, bracketed by zero and the raceway
+  radius over the outside radius - 0.893 on this bearing - and the 20 µm a housing fit might cost is
+  15.4 to 17.8 µm of clearance depending on how thick the housing is, so the catalogue's 0.7 for an
+  outer ring is a housing about 1.3 times the outside radius rather than a property of the bearing.
+  What is still absent is the temperature difference between the rings, which is the third term in
+  the same budget.
 
 ## Reproduce it
 

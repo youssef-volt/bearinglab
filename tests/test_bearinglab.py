@@ -353,6 +353,39 @@ _drift = [sec[0] for sec in bench.SECTIONS if sec[2](sec[1]()).strip() not in _r
 check("every section's table and its prose are quoted in the README, not only the ones with a test",
       not _drift, _drift)
 
+
+#: the housing's half of the fit, which the Limits used to say was absent
+_raceway = 0.5 * B.outer_raceway_diameter_m(0.025, 0.052, 0.00794)
+check("a vanishingly thin outer ring gives the housing factor one, as the inner ring does",
+      abs(B.housing_reduction_factor(_raceway - 1e-6, _raceway, 0.052) - 1.0) < 1e-3,
+      B.housing_reduction_factor(_raceway - 1e-6, _raceway, 0.052))
+check("a rigid housing gives the raceway radius over the outside radius, and nothing can exceed it",
+      abs(B.housing_reduction_factor(_raceway, 0.026, 0.026 * 1e5) - _raceway / 0.026) < 1e-9
+      and all(B.housing_reduction_factor(_raceway, 0.026, 0.026 * w) <= _raceway / 0.026 + 1e-12
+              for w in (1.1, 1.5, 2.0, 3.0, 10.0)))
+check("a thicker housing takes more clearance, monotonically",
+      all(B.housing_reduction_factor(_raceway, 0.026, 0.026 * w1)
+          < B.housing_reduction_factor(_raceway, 0.026, 0.026 * w2)
+          for w1, w2 in ((1.2, 1.5), (1.5, 2.0), (2.0, 3.0), (3.0, 10.0))))
+_rows = B.housing_fit_rows()
+check("no interference costs no clearance, at every wall",
+      all(r["eaten_um"] == 0.0 for r in
+          B.housing_fit_rows(interferences_um=(0.0,))))
+check("the clearance lost is the factor times the interference, row for row",
+      all(abs(r["eaten_um"] - r["f_outer"] * r["interference_um"]) < 1e-12 for r in _rows))
+check("the inner ring's factor is unchanged by the housing's",
+      abs(B.ring_reduction_factor(0.0125, 0.5 * B.inner_raceway_diameter_m(0.025, 0.052, 0.00794))
+          - 0.7685) < 1e-3)
+for _bad in ((0.026, 0.026, 0.05), (0.03, 0.026, 0.05), (0.02, 0.026, 0.02)):
+    try:
+        B.housing_reduction_factor(*_bad)
+    except ValueError:
+        continue
+    check("impossible ring geometry %r is refused" % (_bad,), False)
+check("the README quotes the housing table, row for row",
+      all(ln in _readme for ln in B.housing_fit_markdown(_rows).splitlines()
+          if ln.startswith("|")))
+
 print()
 if fails:
     print("%d failure(s): %s" % (len(fails), ", ".join(fails)))

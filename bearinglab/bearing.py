@@ -572,6 +572,13 @@ CN_CLEARANCE_UM = (5.0, 20.0)
 #: ``d / (d + 2)``. The one supplied number in the chain, and the checks print both ends of it.
 SEAT_ROUGHNESS_UM = 2.0
 
+#: the housing interferences the sweep prices, µm. Supplied rather than derived: a housing class is a
+#: design decision, and the section reports what it costs rather than which one to use.
+HOUSING_INTERFERENCE_UM = (5.0, 10.0, 20.0, 30.0)
+
+#: the housing's wall, as a multiple of the bearing's outside radius. The last is the rigid limit.
+HOUSING_WALLS = (1.5, 2.0, 3.0, 10.0)
+
 
 def ring_reduction_factor(inner_radius_m: float, outer_radius_m: float,
                           nu: float = NU_STEEL) -> float:
@@ -608,6 +615,72 @@ def inner_raceway_diameter_m(bore_m: float, outside_m: float, ball_m: float) -> 
     uses, and the wall they imply is what the Lamé factor needs.
     """
     return 0.5 * (bore_m + outside_m) - ball_m
+
+
+def outer_raceway_diameter_m(bore_m: float, outside_m: float, ball_m: float) -> float:
+    """The outer ring's inner surface: one ball diameter outside the pitch circle.
+
+    The mirror of `inner_raceway_diameter_m`, and made of the same three published diameters, so the
+    wall the Lamé factor needs is not a new constant.
+    """
+    return 0.5 * (bore_m + outside_m) + ball_m
+
+
+def housing_reduction_factor(raceway_radius_m: float, outside_radius_m: float,
+                             housing_outer_radius_m: float, nu: float = NU_STEEL) -> float:
+    """``f`` for an outer ring pressed into a housing: the share of the interference that is clearance.
+
+    The inner ring's arithmetic run the other way round. With the contact pressure ``p`` at the
+    housing bore, Lamé gives the bore's growth and the ring's own compression
+
+        u_housing = p b / E ((c^2 + b^2)/(c^2 - b^2) + nu),   u_ring(b) = -p b / E ((b^2 + a^2)/(b^2 - a^2) - nu)
+
+    and the raceway's shrink, which is what the clearance actually loses,
+
+        u_ring(a) = -2 p a b^2 / (E (b^2 - a^2))
+
+    so the interference is ``2 (u_housing + |u_ring(b)|)`` and the ratio is a pure number in the
+    ring's wall and the housing's:
+
+        f = 2 a b / (b^2 - a^2)  /  ( (b^2 + a^2)/(b^2 - a^2) + (c^2 + b^2)/(c^2 - b^2) )
+
+    Two limits, and they are the controls rather than fitted numbers. A vanishingly thin ring
+    (``a -> b``) gives ``f = 1``, because the ring compresses and the housing does not. A housing of
+    infinite wall (``c -> inf``) gives ``f = a / b``, the raceway radius over the outside radius,
+    because the bore cannot move and the ring takes all of the interference itself - which is the one
+    place the outer ring is not the inner ring's mirror: the inner ring's rigid limit is Poisson's
+    ratio, not a radius ratio.
+    """
+    if not 0.0 < raceway_radius_m < outside_radius_m < housing_outer_radius_m:
+        raise ValueError("the ring and the housing have to have positive walls, in that order")
+    a2, b2, c2 = raceway_radius_m ** 2, outside_radius_m ** 2, housing_outer_radius_m ** 2
+    return (2.0 * raceway_radius_m * outside_radius_m / (b2 - a2)) / (
+        (b2 + a2) / (b2 - a2) + (c2 + b2) / (c2 - b2))
+
+
+def housing_fit_rows(name: str = "6205", bore_mm: float = 25.0, outside_mm: float = 52.0,
+                     ball_mm: float = 7.94, interferences_um=HOUSING_INTERFERENCE_UM,
+                     walls=HOUSING_WALLS) -> list:
+    """What the housing's half of the fit costs, swept over the interference and the housing's wall.
+
+    The Limits said only the inner ring was in the table. This is the other half, and it is priced
+    the same way: the interference is supplied, because which housing class a design uses is the
+    designer's decision and not this model's, and what the section reports is the clearance it costs.
+    """
+    raceway = 0.5 * outer_raceway_diameter_m(bore_mm * 1e-3, outside_mm * 1e-3, ball_mm * 1e-3)
+    outside = 0.5 * outside_mm * 1e-3
+    inner = 0.5 * bore_mm * 1e-3
+    inner_raceway = 0.5 * inner_raceway_diameter_m(bore_mm * 1e-3, outside_mm * 1e-3, ball_mm * 1e-3)
+    f_inner = ring_reduction_factor(inner, inner_raceway)
+    rows = []
+    for wall in walls:
+        f_outer = housing_reduction_factor(raceway, outside, outside * wall)
+        for delta in interferences_um:
+            rows.append({"name": name, "wall": wall, "interference_um": delta,
+                         "f_outer": f_outer, "eaten_um": f_outer * delta,
+                         "f_inner": f_inner, "eaten_inner_um": f_inner * delta,
+                         "raceway_mm": 2.0 * raceway * 1e3, "outside_mm": outside_mm})
+    return rows
 
 
 def effective_interference_um(interference_um: float, bore_mm: float,
@@ -650,6 +723,61 @@ def fit_rows(name: str = "6205", bore_mm: float = 25.0, outside_mm: float = 52.0
                          "factor": factor, "raceway_mm": 2.0 * raceway * 1e3,
                          "bore_mm": bore_mm, "cn_min_um": cn_um[0], "cn_max_um": cn_um[1]})
     return rows
+
+
+def housing_fit_markdown(rows) -> str:
+    import textwrap
+    out = ["| housing wall, of the outside radius | interference | the outer ring's factor "
+           "| clearance it takes | the inner ring, same interference |",
+           "| ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.1fx | %.0f µm | %.3f | %.1f µm | %.1f µm |"
+                   % (r["wall"], r["interference_um"], r["f_outer"], r["eaten_um"],
+                      r["eaten_inner_um"]))
+    out.append("")
+    thinnest = min(rows, key=lambda r: r["wall"])
+    rigid = max(rows, key=lambda r: r["wall"])
+    a_b = (0.5 * rigid["raceway_mm"]) / (0.5 * rigid["outside_mm"])
+    raceway = 0.5 * rigid["raceway_mm"] * 1e-3
+    outside = 0.5 * rigid["outside_mm"] * 1e-3
+    #: the wall that would make the factor 0.7, which is what the catalogues print as a rule of
+    #: thumb for an outer ring - found by bisection on the wall, and the answer is thinner than any
+    #: row in the table, which is the point of quoting it
+    lo, hi = 1.0001, 10.0            # the factor falls as the wall thickens, so bisect downward
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        if housing_reduction_factor(raceway, outside, outside * mid) > 0.7:
+            hi = mid
+        else:
+            lo = mid
+    wall_07 = 0.5 * (lo + hi)
+    out.append(textwrap.fill(
+        "The outer ring is the inner ring's arithmetic run the other way round, and it is not its "
+        "mirror. The inner ring's factor is bracketed by Poisson's ratio and one; the outer ring's is "
+        "bracketed by zero and the raceway radius over the outside radius, %.4f here, because the "
+        "housing's own growth can only ever take a share. A housing of ten times the outside radius - "
+        "as good as rigid - gives %.3f, within %.2f%% of that ceiling: the bore cannot move, so the "
+        "ring takes all of the interference and gives it up at its raceway. Thin the housing and the "
+        "factor falls - %.3f at one and a half times the outside radius - because the bore grows and "
+        "absorbs some of it, and a vanishingly thin housing would absorb all of it. The other end of "
+        "the bracket is the ring itself: a vanishingly thin outer ring gives 1.000."
+        % (a_b, rigid["f_outer"], 100.0 * (a_b - rigid["f_outer"]) / a_b, thinnest["f_outer"]),
+        width=92))
+    out.append("")
+    out.append(textwrap.fill(
+        "So the housing's half is not a small correction, and the wall is the reason. The same 20 µm "
+        "of interference costs %.1f µm of clearance in a rigid housing and %.1f µm at a wall of one "
+        "and a half, and the catalogue's rule of thumb for an outer ring - 0.7 - is a housing wall of "
+        "about %.1f times the outside radius, thinner than any row here: the 0.7 is a thin housing "
+        "and not a property of the ring. The inner ring's column is the same interference for "
+        "comparison, not the same fit, because the two halves are different tolerance zones on "
+        "different diameters; what this table gives is what each costs per micrometre, which is the "
+        "number a clearance budget adds up. It does not say which housing class to call out on the "
+        "drawing, because that is a decision and not an arithmetic."
+        % ([r for r in rows if r["wall"] == rigid["wall"] and r["interference_um"] == 20.0][0]["eaten_um"],
+           [r for r in rows if r["wall"] == thinnest["wall"] and r["interference_um"] == 20.0][0]["eaten_um"],
+           wall_07), width=92))
+    return "\n".join(out)
 
 
 def fit_markdown(rows) -> str:
