@@ -668,3 +668,7 @@ bench.py                every table in this file, and the page
 tests/test_bearinglab.py the checks, no pytest needed
 docs/index.html         the page bench.py writes
 ```
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).
